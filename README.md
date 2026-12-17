@@ -7,9 +7,9 @@ main, folder: /docs). This README isn't on the website.
 
 | Tool | Folder |
 |---|---|
-| [Password generator](https://raiwet.ca/tools/password-generator/) | `docs/password-generator/` |
 | [Coordinate converter](https://raiwet.ca/tools/coordinate-converter/) | `docs/coordinate-converter/` |
 | [Link cleaner](https://raiwet.ca/tools/link-cleaner/) | `docs/link-cleaner/` |
+| [Password generator](https://raiwet.ca/tools/password-generator/) | `docs/password-generator/` |
 | [QR code maker](https://raiwet.ca/tools/qr-code-maker/) | `docs/qr-code-maker/` |
 | [Text cleaner](https://raiwet.ca/tools/text-cleaner/) | `docs/text-cleaner/` |
 
