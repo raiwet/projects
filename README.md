@@ -17,6 +17,18 @@ main, folder: /docs). This README isn't on the website.
 2. Add it to the list in `docs/index.html` by copying a `<section>`.
 3. Add it to the table above.
 
-Colours, nav, footer and the tab icon come from the main site
-(raiwet.ca/assets/), so a tool only looks right once it's on raiwet.ca.
-There's no `CNAME` file here: the main site's repo already sets the domain.
+## Two looks
+
+A tool opened from raiwet.ca gets the site's nav and the day's colours.
+Opened any other way (typed, shared, a home-screen icon), it has its own
+colours, name and icon, with no nav. The address is the same for both.
+
+- A tool's page is written as its own look. Its colours are at the top of its
+  `<style>`: one line for light, one for dark. Its icon is `icon.png`
+  (192 × 192) in its folder.
+- `docs/assets/look.js` adds the site's look. A new tool needs its
+  `<script>` line above `<style>`, and `<nav class="nav" id="site-nav"
+  data-logo></nav>` right before `<main>`. Copy them from another tool.
+
+Only the Tools page has the site's footer. There's no `CNAME` file here: the
+main site's repo already sets the domain.

@@ -8,7 +8,7 @@
 	the Content-Security-Policy below stops the page from making data requests.
 
 	Self-contained: save as docs/password-generator/index.html in the tools repo.
-	(The shared colours, nav and footer are used when they're there.)
+	(Its icon.png and ../assets/look.js are used when they're there.)
 
 	Addresses
 	  /tools/password-generator/          the page
@@ -28,28 +28,25 @@
 		<meta charset="utf-8">
 		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-		<title>Password · Michael Raiwet</title>
+		<title>Password generator</title>
 		<meta name="description" content="A password generator that runs entirely on your device.">
 
-		<link rel="stylesheet" href="/assets/css/schemes.css">
-		<script src="/assets/js/scheme.js"></script>
-		<link rel="stylesheet" href="/assets/css/main.css">
-		<link rel="stylesheet" href="/assets/css/nav.css">
-		<link rel="stylesheet" href="/assets/css/footer.css">
-		<script src="/assets/js/nav.js" defer></script>
-		<script src="/assets/js/footer.js" defer></script>
-		<link rel="icon" type="image/x-icon" href="/assets/ico/favicon.ico">
-		<link rel="apple-touch-icon" sizes="180x180" href="/assets/png/apple-touch-icon.png">
+		<link rel="icon" type="image/png" href="icon.png">
+		<link rel="apple-touch-icon" href="icon.png">
+		<script src="../assets/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
 
 		<style>
-			/* Fallbacks, only used if the shared stylesheets aren't there */
-			:where(html) { --bg: #ffffff; --text: rgba(0, 0, 0, 0.8); --brand: #562bd9; --brand-ink: #ffffff; --brand-soft: #6a2bd9; --pill-bg: color-mix(in srgb, var(--brand-soft) 20%, var(--bg)); color-scheme: light dark; }
+			/* The tool's own look. look.js swaps in the site's when you come from raiwet.ca.
+			   (:where() lets the site's styles win without any extra effort.) */
+			:where(html) { --bg: #ffffff; --text: rgba(0, 0, 0, 0.8); --brand: #562bd9; --brand-ink: #ffffff; --brand-soft: #562bd9; --pill-bg: color-mix(in srgb, var(--brand-soft) 20%, var(--bg)); color-scheme: light dark; }
 			:where(body) { margin: 0; background: var(--bg); color: var(--text); font: 0.9rem/1.6rem -apple-system, BlinkMacSystemFont, segoe ui, roboto, sans-serif; }
+			:where(a) { color: inherit; }
 			@media (prefers-color-scheme: dark) {
-				:where(html) { --bg: #1c1c1e; --text: rgba(255, 255, 255, 0.88); --brand: #9a7bff; --brand-ink: #1c1c1e; }
+				:where(html) { --bg: #1c1c1e; --text: rgba(255, 255, 255, 0.88); --brand: #9a7bff; --brand-ink: #1c1c1e; --brand-soft: #9a7bff; }
 			}
 
-			.pw { max-width: 40rem; margin: 0 auto; padding: 0 25px; }
+			.pw { max-width: 40rem; margin: 0 auto; padding: 0 25px 3rem; }
+			.nav:empty + .pw { padding-top: 3rem; }  /* no nav: the tool's own look */
 			.pw h1 { margin: 0 0 1.5rem; font-size: 2.6rem; line-height: 1.1; }
 
 			#password { white-space: pre-wrap; }
@@ -135,7 +132,7 @@
 			.pw-credit { margin-top: 2.5rem !important; color: color-mix(in srgb, var(--text) 75%, transparent); font-size: 0.9rem !important; }
 		</style>
 	</head>
-	<body class="current-page">
+	<body>
 		<!-- The page itself. It's a template so that ?plain can skip it. -->
 		<template id="page">
 			<nav class="nav" id="site-nav" data-logo></nav>
@@ -214,7 +211,6 @@
 
 				<p class="pw-credit">Made on your device; never sent or saved. Words from the <a href="https://www.eff.org/dice" target="_blank" rel="noopener">EFF wordlist</a> (<a href="https://creativecommons.org/licenses/by/3.0/us/" target="_blank" rel="noopener">CC BY 3.0 US</a>), hyphenated words removed.</p>
 			</main>
-			<footer class="container" id="site-footer"></footer>
 		</template>
 
 		<script>

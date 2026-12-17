@@ -18,22 +18,26 @@
 		<meta charset="utf-8">
 		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://geospatial.alberta.ca https://geo.sac-isc.gc.ca; form-action 'none'; base-uri 'none'">
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-		<title>Coordinates • Michael Raiwet</title>
+		<title>Coordinate converter</title>
 		<meta name="description" content="Convert between LSD, latitude/longitude and UTM.">
 
-		<link rel="stylesheet" href="/assets/css/schemes.css">
-		<script src="/assets/js/scheme.js"></script>
-		<link rel="stylesheet" href="/assets/css/main.css">
-		<link rel="stylesheet" href="/assets/css/nav.css">
-		<link rel="stylesheet" href="/assets/css/footer.css">
-		<script src="/assets/js/nav.js" defer></script>
-		<script src="/assets/js/footer.js" defer></script>
-		<link rel="icon" type="image/x-icon" href="/assets/ico/favicon.ico">
-		<link rel="apple-touch-icon" sizes="180x180" href="/assets/png/apple-touch-icon.png">
+		<link rel="icon" type="image/png" href="icon.png">
+		<link rel="apple-touch-icon" href="icon.png">
+		<script src="../assets/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
 
 		<style>
+			/* The tool's own look. look.js swaps in the site's when you come from raiwet.ca.
+			   (:where() lets the site's styles win without any extra effort.) */
+			:where(html) { --bg: #ffffff; --text: rgba(0, 0, 0, 0.8); --brand: #b8420a; --brand-ink: #ffffff; --brand-soft: #b8420a; --pill-bg: color-mix(in srgb, var(--brand-soft) 20%, var(--bg)); color-scheme: light dark; }
+			:where(body) { margin: 0; background: var(--bg); color: var(--text); font: 0.9rem/1.6rem -apple-system, BlinkMacSystemFont, segoe ui, roboto, sans-serif; }
+			:where(a) { color: inherit; }
+			@media (prefers-color-scheme: dark) {
+				:where(html) { --bg: #1d1a18; --text: rgba(255, 255, 255, 0.88); --brand: #ff9a5c; --brand-ink: #1d1a18; --brand-soft: #ff9a5c; }
+			}
+
 			[hidden] { display: none !important; }
-			.cc { max-width: 40rem; margin: 0 auto; padding: 0 25px; }
+			.cc { max-width: 40rem; margin: 0 auto; padding: 0 25px 3rem; }
+			.nav:empty + .cc { padding-top: 3rem; }  /* no nav: the tool's own look */
 			.cc h1 { margin: 0 0 1.5rem; font-size: 2.6rem; line-height: 1.1; }
 			.cc p, .cc dd, .cc dt, .cc li { font-size: 1rem; line-height: 1.6; }
 			.cc label { display: block; margin-bottom: 0.4rem; font-size: 1rem; font-weight: 600; }
@@ -97,7 +101,7 @@
 			.guide a { text-decoration: underline; text-decoration-color: var(--brand); text-underline-offset: 0.2em; }
 		</style>
 	</head>
-	<body class="current-page">
+	<body>
 		<nav class="nav" id="site-nav" data-logo></nav>
 
 		<main class="cc">
@@ -155,7 +159,6 @@
 				<p>Contains information licensed under the <a href="https://open.alberta.ca/licence" target="_blank" rel="noopener">Open Government Licence – Alberta</a> (Alberta Township System v4.1). Township outlines: Dominion Land Survey Grid, Government of Canada.</p>
 			</details>
 		</main>
-		<footer class="container" id="site-footer"></footer>
 
 		<script>
 // ═════════════════════════════════════════════
