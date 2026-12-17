@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<!--
+	Coordinate converter: raiwet.ca/tools/coordinate-converter/
+	Converts between legal land descriptions (LSD-section-township-range-
+	meridian), latitude/longitude and UTM, with Google and Apple Maps links.
+
+	How the land grid is worked out, best first:
+	  1. Alberta: the province's survey grid service (exact LSD outlines).
+	  2. Saskatchewan and Manitoba: the federal township outlines, divided up
+	     by the survey's own rules.
+	  3. No signal or no answer: calculated from the survey's rules alone.
+	The page always says which one it used.
+
+	A link can fill in the box:  /tools/coordinate-converter/?q=04-12-017-20W2
+-->
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://geospatial.alberta.ca https://geo.sac-isc.gc.ca; form-action 'none'; base-uri 'none'">
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+		<title>Coordinates • Michael Raiwet</title>
+		<meta name="description" content="Convert between LSD, latitude/longitude and UTM.">
+
+		<link rel="stylesheet" href="/assets/css/schemes.css">
+		<script src="/assets/js/scheme.js"></script>
+		<link rel="stylesheet" href="/assets/css/main.css">
+		<link rel="stylesheet" href="/assets/css/nav.css">
+		<link rel="stylesheet" href="/assets/css/footer.css">
+		<script src="/assets/js/nav.js" defer></script>
+		<script src="/assets/js/footer.js" defer></script>
+		<link rel="icon" type="image/x-icon" href="/assets/ico/favicon.ico">
+		<link rel="apple-touch-icon" sizes="180x180" href="/assets/png/apple-touch-icon.png">
+
+		<style>
+			[hidden] { display: none !important; }
+			.cc { max-width: 40rem; margin: 0 auto; padding: 0 25px; }
+			.cc h1 { margin: 0 0 1.5rem; font-size: 2.6rem; line-height: 1.1; }
+			.cc p, .cc dd, .cc dt, .cc li { font-size: 1rem; line-height: 1.6; }
+			.cc label { display: block; margin-bottom: 0.4rem; font-size: 1rem; font-weight: 600; }
+			.cc input, .cc select {
+				box-sizing: border-box;
+				height: 48px;
+				padding: 0 1.1rem;
+				border: 2px solid var(--brand);
+				border-radius: 24px;
+				background: var(--bg);
+				color: var(--text);
+				font: inherit;
+				font-size: 1rem;
+			}
+			.cc input { width: 100%; }
+			.cc select { height: 40px; padding: 0 0.7rem; border-radius: 20px; }
+			.cc button, .cc .map {
+				display: flex;
+				flex: 1;
+				align-items: center;
+				justify-content: center;
+				box-sizing: border-box;
+				min-height: 44px;
+				padding: 0 1.2rem;
+				border: 2px solid var(--brand);
+				border-radius: 22px;
+				background: none;
+				color: var(--text);
+				font: inherit;
+				font-size: 1rem;
+				font-weight: 600;
+				cursor: pointer;
+				touch-action: manipulation;
+			}
+			.cc button.main { background: var(--brand); color: var(--brand-ink); }
+			.cc button.copy { flex: none; min-width: 5.6rem; padding: 0 0.8rem; font-weight: 400; }
+			.cc :is(button, .map, input, select, summary):focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+			.row { display: flex; flex-wrap: wrap; gap: 0.8rem; margin: 0.9rem 0; }
+			.status { min-height: 1.6rem; margin: 0 0 1rem; }
+
+			.results { margin: 0 0 1.2rem; padding: 0.3rem 1.2rem; border-radius: 20px; background: var(--pill-bg); }
+			.result { display: flex; align-items: center; gap: 0.8rem; padding: 0.8rem 0; }
+			.result + .result { border-top: 1px solid color-mix(in srgb, var(--brand) 30%, transparent); }
+			.result > div { flex: 1; min-width: 0; }
+			.result small { display: block; color: color-mix(in srgb, var(--text) 80%, transparent); font-size: 0.9rem; }
+			.result output { display: block; font: 600 1.1rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+			.zone { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 1.2rem; }
+			.zone label { margin: 0; }
+			.note { margin: 0 0 1rem; }
+
+			.guide { margin-top: 2.5rem; padding: 0 1.2rem; border: 2px solid var(--pill-bg); border-radius: 20px; }
+			.guide summary { margin: 0 -1.2rem; padding: 0.8rem 1.2rem; border-radius: 18px; font-size: 1.05rem; font-weight: 600; cursor: pointer; }
+			.guide summary span { margin-left: 0.5rem; }
+			.guide summary::marker { color: var(--brand); }
+			.guide h2 { margin: 1.2rem 0 0.4rem; font-size: 1.15rem; }
+			.guide p { margin: 0.3rem 0 0.8rem; }
+			.guide dl { margin: 0 0 1rem; }
+			.guide dt { font-weight: 600; }
+			.guide dd { margin: 0 0 0.6rem; }
+			.guide code { font-size: 0.95em; overflow-wrap: anywhere; }
+			.guide a { text-decoration: underline; text-decoration-color: var(--brand); text-underline-offset: 0.2em; }
+		</style>
+	</head>
+	<body class="current-page">
+		<nav class="nav" id="site-nav" data-logo></nav>
+
+		<main class="cc">
+			<h1>Coordinates</h1>
+
+			<form id="form">
+				<label for="q">LSD, lat/long or UTM</label>
+				<input id="q" type="text" placeholder="04-12-017-20W2" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
+				<div class="row">
+					<button class="main">Convert</button>
+					<button type="button" id="here">My location</button>
+				</div>
+			</form>
+			<p class="status" id="status" role="status"></p>
+
+			<div id="out" hidden>
+				<div class="results">
+					<div class="result"><div><small id="lsd-label">LSD</small><output id="lsd"></output></div><button type="button" class="copy" data-for="lsd" aria-label="Copy LSD">Copy</button></div>
+					<div class="result"><div><small>Latitude, longitude</small><output id="dd"></output></div><button type="button" class="copy" data-for="dd" aria-label="Copy latitude and longitude">Copy</button></div>
+					<div class="result"><div><small>Degrees, minutes, seconds</small><output id="dms"></output></div><button type="button" class="copy" data-for="dms" aria-label="Copy degrees, minutes, seconds">Copy</button></div>
+					<div class="result"><div><small>UTM</small><output id="utm"></output></div><button type="button" class="copy" data-for="utm" aria-label="Copy UTM">Copy</button></div>
+				</div>
+				<div class="zone"><label for="zone">UTM zone</label><select id="zone"><option value="">Automatic</option></select></div>
+				<div class="row">
+					<a class="map" id="google" target="_blank" rel="noopener">Google Maps</a>
+					<a class="map" id="apple" target="_blank" rel="noopener">Apple Maps</a>
+				</div>
+				<p class="note" id="source"></p>
+				<p class="note" id="nearby"></p>
+			</div>
+
+			<details class="guide">
+				<summary><span>Guide</span></summary>
+				<h2>What you can type</h2>
+				<dl>
+					<dt>LSD</dt><dd><code>04-12-017-20W2</code>, as LSD, section, township, range and meridian. Zeros are optional.</dd>
+					<dt>Quarter or section</dt><dd><code>SW-12-17-20W2</code> or <code>12-17-20W2</code></dd>
+					<dt>Well identifier (UWI)</dt><dd><code>101/04-12-017-20W2/00</code></dd>
+					<dt>Latitude, longitude</dt><dd><code>50.4452, -104.6189</code> or <code>50°26'42.7"N 104°37'8"W</code></dd>
+					<dt>UTM</dt><dd><code>13U 527060 5588240</code>, as zone, easting and northing</dd>
+				</dl>
+				<h2>How accurate it is</h2>
+				<p>A land description gives you the centre of that LSD, quarter or section. An LSD is about 400 m across. Latitude, longitude and UTM convert to within a metre (NAD83 and WGS84 are treated as the same).</p>
+				<dl>
+					<dt>Alberta</dt><dd>Uses the province's own survey grid.</dd>
+					<dt>Saskatchewan and Manitoba</dt><dd>Estimated by dividing up federal township outlines.</dd>
+					<dt>No signal</dt><dd>Calculated from the survey's rules. In Saskatchewan most points are within about 200 m, but a few are much further off. Manitoba is rougher, and east of the Principal Meridian isn't covered.</dd>
+				</dl>
+				<p>Check the map before relying on it. Don't use it for staking, licensing or anything that needs a legal survey.</p>
+				<h2>Privacy</h2>
+				<p>To look up the land grid, the land description or coordinates are sent to the Alberta or federal government's map service. This page doesn't save anything.</p>
+				<h2>Link to a location</h2>
+				<p>Add <code>?q=</code> and a location to this page's address, like <code>?q=04-12-017-20W2</code></p>
+				<h2>Sources</h2>
+				<p>Contains information licensed under the <a href="https://open.alberta.ca/licence" target="_blank" rel="noopener">Open Government Licence – Alberta</a> (Alberta Township System v4.1). Township outlines: Dominion Land Survey Grid, Government of Canada.</p>
+			</details>
+		</main>
+		<footer class="container" id="site-footer"></footer>
+
+		<script>
+// ═════════════════════════════════════════════
+// The math. Nothing in this part touches the page.
+// ═════════════════════════════════════════════
+const Geo = (function () {
+	const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+	const A = 6378137, F = 1 / 298.257222101, E2 = F * (2 - F);
+
+	// ── UTM (Krüger series, good to well under a millimetre in a zone) ──
+
+	const n = F / (2 - F), R = A / (1 + n) * (1 + n ** 2 / 4 + n ** 4 / 64);
+	const alpha = [n / 2 - 2 * n ** 2 / 3 + 5 * n ** 3 / 16 + 41 * n ** 4 / 180, 13 * n ** 2 / 48 - 3 * n ** 3 / 5 + 557 * n ** 4 / 1440, 61 * n ** 3 / 240 - 103 * n ** 4 / 140, 49561 * n ** 4 / 161280];
+	const beta = [n / 2 - 2 * n ** 2 / 3 + 37 * n ** 3 / 96 - n ** 4 / 360, n ** 2 / 48 + n ** 3 / 15 - 437 * n ** 4 / 1440, 17 * n ** 3 / 480 - 37 * n ** 4 / 840, 4397 * n ** 4 / 161280];
+	const K0 = 0.9996, e = Math.sqrt(E2);
+	const BANDS = 'CDEFGHJKLMNPQRSTUVWXX';
+	const midLon = zone => zone * 6 - 183;
+
+	function zoneFor(lat, lon) {
+		if (lat >= 56 && lat < 64 && lon >= 3 && lon < 12) return 32;  // Norway
+		if (lat >= 72 && lon >= 0 && lon < 42) return lon < 9 ? 31 : lon < 21 ? 33 : lon < 33 ? 35 : 37;  // Svalbard
+		return Math.min(60, Math.floor((lon + 180) / 6) + 1);
+	}
+
+	function toUTM(lat, lon, zone) {
+		zone = zone || zoneFor(lat, lon);
+		const f = rad(lat), l = rad(((lon - midLon(zone) + 540) % 360) - 180);
+		const t = Math.sinh(Math.atanh(Math.sin(f)) - e * Math.atanh(e * Math.sin(f)));
+		const xi = Math.atan2(t, Math.cos(l)), eta = Math.asinh(Math.sin(l) / Math.hypot(t, Math.cos(l)));
+		let x = eta, y = xi;
+		alpha.forEach((a, i) => {
+			const k = 2 * (i + 1);
+			x += a * Math.cos(k * xi) * Math.sinh(k * eta);
+			y += a * Math.sin(k * xi) * Math.cosh(k * eta);
+		});
+		const band = lat < -80 || lat > 84 ? '' : BANDS[Math.floor((lat + 80) / 8)];
+		return { zone, band, easting: 500000 + K0 * R * x, northing: K0 * R * y + (lat < 0 ? 10000000 : 0) };
+	}
+
+	function fromUTM(zone, easting, northing, south) {
+		const xi = (northing - (south ? 10000000 : 0)) / (K0 * R), eta = (easting - 500000) / (K0 * R);
+		let x = eta, y = xi;
+		beta.forEach((b, i) => {
+			const k = 2 * (i + 1);
+			x -= b * Math.cos(k * xi) * Math.sinh(k * eta);
+			y -= b * Math.sin(k * xi) * Math.cosh(k * eta);
+		});
+		const t0 = Math.sin(y) / Math.hypot(Math.sinh(x), Math.cos(y));
+		let t = t0;
+		for (let i = 0; i < 6; i++) {
+			const s = Math.sinh(e * Math.atanh(e * t / Math.hypot(1, t)));
+			const ti = t * Math.hypot(1, s) - s * Math.hypot(1, t);
+			t += (t0 - ti) / Math.hypot(1, ti) * (1 + (1 - E2) * t * t) / ((1 - E2) * Math.hypot(1, t));
+		}
+		return { lat: deg(Math.atan(t)), lon: midLon(zone) + deg(Math.atan2(Math.sinh(x), Math.cos(y))) };
+	}
+
+	// ── The land survey grid, calculated ─────────
+	//
+	// Distances are in chains (20.1168 m), as the surveyors measured them. A
+	// section is 80 × 80. Townships count north from the 49th parallel, ranges
+	// count west from a meridian.
+	//
+	// Usual system: a 1-chain road allowance beside every section going west,
+	// and after every second section going north.
+	// First system (1871 to 1879): 1.5 chains around every section.
+
+	const CHAIN = 20.1168;
+	const MERIDIANS = [null, -(97 + 27 / 60 + 28.41 / 3600), -102, -106, -110, -114, -118];
+	// The surveyed meridians aren't exactly where they were meant to be. These
+	// are the metres east and north to take off a calculated position.
+	const SHIFT = [null, [320, -290], [440, 157], [259, 170], [351, 95], [121, 46], [47, 55]];
+
+	// Townships laid out under the first system
+	function isFirst(m, r, t) {
+		if (m === 1) return t <= 26 || (t <= 30 && r >= 29);
+		if (m === 2) return (t >= 19 && t <= 26 && r <= 12) || (t >= 27 && t <= 30 && r <= 16)
+			|| (t === 44 && r === 21) || (t === 45 && (r === 21 || r === 22 || (r >= 26 && r <= 28)))
+			|| (t === 46 && r >= 25 && r <= 28) || (t === 47 && r >= 24 && r <= 28) || (t === 48 && r >= 24 && r <= 26);
+		return false;
+	}
+
+	const Mr = f => A * (1 - E2) / (1 - E2 * Math.sin(f) ** 2) ** 1.5;  // metres per radian, north
+	const Pr = f => A / Math.sqrt(1 - E2 * Math.sin(f) ** 2) * Math.cos(f);  // metres per radian, east
+	const F0 = rad(49);
+	function northOf49(metres) {
+		let f = F0 + metres / 6370000;
+		for (let i = 0; i < 5; i++) f = F0 + metres / ((Mr(F0) + 4 * Mr((F0 + f) / 2) + Mr(f)) / 6);
+		return f;
+	}
+
+	// Sections snake: 1 is in the southeast corner, 6 southwest, 7 above 6…
+	function sectionCell(s) {
+		const row = Math.floor((s - 1) / 6), i = (s - 1) % 6;
+		return { row, col: row % 2 ? i : 5 - i };  // col counts from the west
+	}
+	const sectionAt = (row, col) => row * 6 + (row % 2 ? col : 5 - col) + 1;
+	// LSDs snake the same way, 4 × 4
+	function lsdCell(l) {
+		const row = Math.floor((l - 1) / 4), i = (l - 1) % 4;
+		return { row, col: row % 2 ? i : 3 - i };
+	}
+	const lsdAt = (row, col) => row * 4 + (row % 2 ? col : 3 - col) + 1;
+
+	const QUARTERS = { SE: [1, 2, 7, 8], SW: [3, 4, 5, 6], NW: [11, 12, 13, 14], NE: [9, 10, 15, 16] };
+	const quarterOf = l => Object.keys(QUARTERS).find(q => QUARTERS[q].includes(l));
+
+	// Which LSDs a description covers, and its centre inside the section (0 to 1, from the southwest)
+	function partOf(d) {
+		const lsds = d.lsd ? [d.lsd] : d.quarter ? QUARTERS[d.quarter] : Array.from({ length: 16 }, (_, i) => i + 1);
+		const cells = lsds.map(lsdCell), mean = key => cells.reduce((a, c) => a + c[key] + 0.5, 0) / cells.length / 4;
+		return { lsds, u: mean('col'), v: mean('row') };
+	}
+
+	function sectionCentre(m, r, t, s) {
+		const first = isFirst(m, r, t), { row, col } = sectionCell(s);
+		const high = first ? 489 : 483, wide = first ? 489 : 486, step = first ? 81.5 : 81;
+		const north = (t - 1) * high + (first ? row * 81.5 : row * 80 + Math.floor((row + 1) / 2)) + 40;
+		const west = (r - 1) * wide + (5 - col) * step + 40;
+		// Widths are measured on the nearest base line, one every four townships
+		const base = northOf49(Math.floor((t + 1) / 4) * 4 * high * CHAIN);
+		const f = northOf49(north * CHAIN), [dx, dy] = SHIFT[m];
+		return { lat: deg(f - dy / Mr(f)), lon: MERIDIANS[m] - deg(west * CHAIN / Pr(base)) - deg(dx / Pr(f)) };
+	}
+
+	function calculate(d) {
+		const c = sectionCentre(d.meridian, d.range, d.township, d.section), p = partOf(d), f = rad(c.lat);
+		return {
+			lat: c.lat + deg((p.v - 0.5) * 80 * CHAIN / Mr(f)),
+			lon: c.lon + deg((p.u - 0.5) * 80 * CHAIN / Pr(f)),
+		};
+	}
+
+	// The calculated LSD that holds a point, or null outside the grid
+	function calculateLSD(lat, lon) {
+		if (lat < 48.99 || lat > 60.01 || lon > -97.45 || lon < -122) return null;
+		const f = rad(lat), north = (lat - 49) * 111250 / CHAIN;
+		let m = 1;
+		while (m < 6 && lon < MERIDIANS[m + 1] - deg(SHIFT[m + 1][0] / Pr(f))) m++;
+		const west = rad(MERIDIANS[m] - lon) * Pr(f) / CHAIN;
+		let best = null;
+		for (const high of [483, 489]) {
+			const t0 = Math.floor(north / high) + 1, r0 = Math.floor(west / 486) + 1;
+			for (let t = Math.max(1, t0 - 1); t <= Math.min(126, t0 + 1); t++) {
+				for (let r = Math.max(1, r0 - 1); r <= Math.min(34, r0 + 1); r++) {
+					if (isFirst(m, r, t) !== (high === 489)) continue;
+					for (let s = 1; s <= 36; s++) {
+						const c = sectionCentre(m, r, t, s);
+						const x = rad(lon - c.lon) * Pr(f), y = rad(lat - c.lat) * Mr(f), far = Math.max(Math.abs(x), Math.abs(y));
+						if (!best || far < best.far) best = { far, x, y, s, t, r };
+					}
+				}
+			}
+		}
+		if (!best || best.far > 1300) return null;
+		const cell = v => Math.min(3, Math.max(0, Math.floor(v / (20 * CHAIN) + 2)));
+		return { lsd: lsdAt(cell(best.y), cell(best.x)), section: best.s, township: best.t, range: best.r, meridian: m };
+	}
+
+	// Other LSDs within so many metres of a point
+	function neighbours(lat, lon, metres) {
+		const here = format(calculateLSD(lat, lon)), found = new Set(), f = rad(lat);
+		for (let i = 0; i < 16; i++) {
+			const a = i * Math.PI / 8;
+			const d = calculateLSD(lat + deg(metres * Math.sin(a) / Mr(f)), lon + deg(metres * Math.cos(a) / Pr(f)));
+			if (d && format(d) !== here) found.add(format(d));
+		}
+		return [...found];
+	}
+
+	// ── A township outline, divided by the survey's rules ──
+
+	// The four corners of an outline: the points furthest to each diagonal
+	function cornersOf(ring) {
+		const k = Math.cos(rad(ring[0][1]));
+		const pick = (sx, sy) => ring.reduce((a, b) => b[0] * k * sx + b[1] * sy > a[0] * k * sx + a[1] * sy ? b : a);
+		return { sw: pick(-1, -1), se: pick(1, -1), nw: pick(-1, 1), ne: pick(1, 1) };
+	}
+	const blend = (c, u, v) => [0, 1].map(i => (1 - v) * ((1 - u) * c.sw[i] + u * c.se[i]) + v * ((1 - u) * c.nw[i] + u * c.ne[i]));
+
+	// Chains from the township's southwest corner to a section's, and the township's size
+	function layout(c, row, col) {
+		const high = rad((c.nw[1] + c.ne[1] - c.sw[1] - c.se[1]) / 2) * Mr(rad(c.sw[1])) / CHAIN;
+		const first = high > 486;
+		return first
+			? { x: col * 81.5 + 1.5, y: row * 81.5, wide: 489, high: 489 }
+			: { x: col * 81 + 1, y: row * 80 + Math.floor((row + 1) / 2), wide: 486, high: 483 };
+	}
+
+	function inTownship(ring, d) {
+		const c = cornersOf(ring), { row, col } = sectionCell(d.section), o = layout(c, row, col), p = partOf(d);
+		const [lon, lat] = blend(c, (o.x + p.u * 80) / o.wide, (o.y + p.v * 80) / o.high);
+		return { lat, lon };
+	}
+
+	function fromTownship(ring, lat, lon) {
+		const c = cornersOf(ring);
+		let u = 0.5, v = 0.5;
+		for (let i = 0; i < 20; i++) {
+			const [x, y] = blend(c, u, v);
+			u += (lon - x) / (c.se[0] - c.sw[0]);
+			v += (lat - y) / (c.nw[1] - c.sw[1]);
+		}
+		let best = null;
+		for (let row = 0; row < 6; row++) for (let col = 0; col < 6; col++) {
+			const o = layout(c, row, col), x = u * o.wide - o.x - 40, y = v * o.high - o.y - 40, far = Math.max(Math.abs(x), Math.abs(y));
+			if (!best || far < best.far) best = { far, x, y, row, col };
+		}
+		const cell = a => Math.min(3, Math.max(0, Math.floor(a / 20 + 2)));
+		return { lsd: lsdAt(cell(best.y), cell(best.x)), section: sectionAt(best.row, best.col) };
+	}
+
+	// ── Reading what was typed ───────────────────
+
+	function parse(text) {
+		const s = text.trim().toUpperCase().replace(/[–—−]/g, '-').replace(/[’′‘]/g, "'").replace(/[”″“]|''/g, '"');
+		if (!s) throw new Error('Type a location first.');
+		return parseLand(s) || parseUTM(s) || parseLatLon(s);
+	}
+
+	function parseLand(s) {
+		let m = s.match(/^1[A-Z0-9]{2}(\d\d)(\d\d)(\d{3})(\d\d)W(\d)[A-Z0-9]{2}$/);  // UWI with no dashes
+		if (!m) {
+			const body = s.replace(/^1[A-Z0-9]{2}\s*[\/ ]\s*/, '').replace(/\s*\/\s*[A-Z0-9]{1,2}$/, '').replace(/\b(LSD|LS|SEC|TWP|TP|RGE|RG)\b\.?/g, ' ').trim();
+			m = body.match(/^(?:(\d{1,2}|[NS][EW])[-\s]+)?(\d{1,2})[-\s]+(\d{1,3})[-\s]+(\d{1,2})[-\s]*([WE])\s*-?\s*(\d)\s*M?$/);
+			if (!m) return null;
+			if (m[5] === 'E') throw new Error("Land east of the Principal Meridian isn't covered.");
+			m.splice(5, 1);
+		}
+		const d = { section: +m[2], township: +m[3], range: +m[4], meridian: +m[5] };
+		if (/^\d/.test(m[1] || '')) d.lsd = +m[1]; else if (m[1]) d.quarter = m[1];
+		const check = (v, max, name) => { if (v < 1 || v > max) throw new Error(`${name} has to be from 1 to ${max}.`); };
+		if ('lsd' in d) check(d.lsd, 16, 'LSD');
+		check(d.section, 36, 'Section');
+		check(d.township, 126, 'Township');
+		check(d.range, 34, 'Range');
+		check(d.meridian, 6, 'Meridian');
+		return { land: d };
+	}
+
+	function parseUTM(s) {
+		const t = s.replace(/\b(UTM|ZONE|NAD ?83|WGS ?84|EASTING|NORTHING)\b/g, ' ').replace(/(\d),(?=\d{3}(\D|$))/g, '$1');
+		const big = [...t.matchAll(/(^|[^\d.])([EN])?\s*:?\s*(\d{6,8}(?:\.\d+)?)\s*(?:M\b)?\s*([EN])?(?![A-Z0-9])/g)];
+		if (big.length !== 2) return null;
+		const zone = t.slice(0, big[0].index + big[0][1].length).match(/(\d{1,2})\s*([C-HJ-NP-X])?/) || t.slice(big[1].index + big[1][0].length).match(/(\d{1,2})\s*([C-HJ-NP-X])?/);
+		if (!zone) throw new Error('Add the UTM zone in front, such as 13U.');
+		const tag = b => b[2] || b[4], a = big.map(b => +b[3]);
+		const swap = tag(big[0]) === 'N' || tag(big[1]) === 'E' || (!tag(big[0]) && !tag(big[1]) && a[0] >= 1000000);
+		const [easting, northing] = swap ? [a[1], a[0]] : a, z = +zone[1];
+		if (z < 1 || z > 60) throw new Error('UTM zones go from 1 to 60.');
+		if (easting < 100000 || easting >= 1000000 || northing > 10000000) throw new Error("That easting or northing doesn't look right.");
+		const p = fromUTM(z, easting, northing, zone[2] ? zone[2] < 'N' : false);
+		return { point: p, zone: z };
+	}
+
+	function parseLatLon(s) {
+		const bad = new Error("I can't read that. The guide below shows what works.");
+		const letters = s.match(/[NSEW]/g) || [];
+		const t = s.replace(/\b(LAT(ITUDE)?|LON(G(ITUDE)?)?)\b:?/g, ' ');
+		if (/[^\d\s.,;:+\-°º'"NSEW]/.test(t)) throw bad;
+		const marks = t.match(/[NSEW]/g) || [];
+		let parts;
+		if (marks.length === 2) {
+			const front = /^\s*[NSEW]/.test(t);
+			parts = front ? t.trim().split(/(?=[NSEW])/) : t.trim().split(/(?<=[NSEW])/).filter(p => /\d/.test(p));
+		} else if (marks.length === 0) {
+			parts = t.split(/[,;]/).filter(p => /\d/.test(p));
+			if (parts.length !== 2) {
+				const nums = t.trim().split(/\s+/);
+				if (nums.length % 2 || nums.length > 6) throw bad;
+				parts = [nums.slice(0, nums.length / 2).join(' '), nums.slice(nums.length / 2).join(' ')];
+			}
+		} else throw bad;
+		if (parts.length !== 2) throw bad;
+		let guessed = false;
+		const read = p => {
+			const nums = (p.match(/\d+(?:\.\d+)?/g) || []).map(Number), mark = (p.match(/[NSEW]/) || [''])[0];
+			if (!nums.length || nums.length > 3 || nums.slice(1).some(x => x >= 60)) throw bad;
+			const v = nums[0] + (nums[1] || 0) / 60 + (nums[2] || 0) / 3600;
+			return { v: /^\s*[NSEW]?\s*-/.test(p) || mark === 'S' || mark === 'W' ? -v : v, mark };
+		};
+		let [a, b] = parts.map(read);
+		if (a.mark === 'E' || a.mark === 'W' || (!a.mark && Math.abs(a.v) > 90)) [a, b] = [b, a];
+		// People often leave the minus off Canadian longitudes
+		if (!b.mark && a.v > 41 && a.v < 84 && b.v > 52 && b.v < 142) { b.v = -b.v; guessed = true; }
+		if (Math.abs(a.v) > 90 || Math.abs(b.v) > 180) throw new Error('Latitude goes up to 90 and longitude up to 180.');
+		return { point: { lat: a.v, lon: b.v }, guessed };
+	}
+
+	// ── Writing it out ───────────────────────────
+
+	const pad = (v, size) => String(v).padStart(size, '0');
+	function format(d) {
+		if (!d) return '';
+		const part = d.lsd ? pad(d.lsd, 2) + '-' : d.quarter ? d.quarter + '-' : '';
+		return `${part}${pad(d.section, 2)}-${pad(d.township, 3)}-${pad(d.range, 2)}W${d.meridian}`;
+	}
+	function formatDMS(lat, lon) {
+		const one = (v, pos, neg) => {
+			const tenths = Math.round(Math.abs(v) * 36000);
+			return `${Math.floor(tenths / 36000)}°${pad(Math.floor(tenths / 600) % 60, 2)}'${pad((tenths % 600 / 10).toFixed(1), 4)}"${v < 0 ? neg : pos}`;
+		};
+		return one(lat, 'N', 'S') + ' ' + one(lon, 'E', 'W');
+	}
+
+	return { parse, toUTM, fromUTM, calculate, calculateLSD, neighbours, inTownship, fromTownship, partOf, format, formatDMS, quarterOf };
+})();
+		</script>
+
+		<script>
+// ═════════════════════════════════════════════
+// Looking up the official grids
+// ═════════════════════════════════════════════
+const Lookup = (function () {
+	const ALBERTA = 'https://geospatial.alberta.ca/titan/rest/services/base/alberta_township_system/MapServer/20/query';
+	const CANADA = 'https://geo.sac-isc.gc.ca/geomatics/rest/services/ATRIS_PRD/DOMINION_LAND_SURVEY_E/MapServer/2/query';
+
+	async function ask(url, query) {
+		const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 7000);
+		try {
+			const params = new URLSearchParams({ where: '1=1', returnGeometry: 'true', outSR: '4326', f: 'json', ...query });
+			const answer = await (await fetch(url + '?' + params, { signal: stop.signal, referrerPolicy: 'no-referrer', credentials: 'omit' })).json();
+			return answer.features || [];
+		} catch (e) {
+			return [];  // no signal, too slow or down: the caller tries the next source
+		} finally {
+			clearTimeout(timer);
+		}
+	}
+	const at = (lat, lon) => ({ geometry: `${lon},${lat}`, geometryType: 'esriGeometryPoint', inSR: '4326', spatialRel: 'esriSpatialRelIntersects' });
+	const middle = ring => {  // centre of an outline's extent
+		const xs = ring.map(p => p[0]), ys = ring.map(p => p[1]);
+		return { lon: (Math.min(...xs) + Math.max(...xs)) / 2, lat: (Math.min(...ys) + Math.max(...ys)) / 2 };
+	};
+	const metresApart = (a, b) => Math.hypot((a.lat - b.lat) * 111250, (a.lon - b.lon) * 111320 * Math.cos(a.lat * Math.PI / 180));
+
+	async function landToPoint(d) {
+		const guess = Geo.calculate(d);
+		if (d.meridian >= 4) {
+			const { lsds } = Geo.partOf(d);
+			const found = await ask(ALBERTA, { where: `M=${d.meridian} AND RGE=${d.range} AND TWP=${d.township} AND SEC=${d.section} AND LS IN (${lsds})`, outFields: 'LS,RA' });
+			const own = found.filter(f => !(f.attributes.RA || '').trim() && f.geometry);
+			if (own.length === lsds.length) return { ...middle(own.flatMap(f => f.geometry.rings[0])), from: 'alberta' };
+		}
+		const found = await ask(CANADA, { where: `TWP=${d.township} AND RGE=${d.range} AND MERIDIAN='W${d.meridian}'`, outFields: 'TWP,RGE,MERIDIAN' });
+		if (found.length === 1 && found[0].geometry) {
+			const p = Geo.inTownship(found[0].geometry.rings[0], d);
+			if (metresApart(p, guess) < 7000) return { ...p, from: 'canada' };
+		}
+		return { ...guess, from: 'calculated' };
+	}
+
+	async function pointToLand(lat, lon) {
+		if (!Geo.calculateLSD(lat, lon)) return null;
+		if (lon < -109.9) {
+			const found = await ask(ALBERTA, { ...at(lat, lon), outFields: 'M,RGE,TWP,SEC,LS,RA' });
+			const road = f => !!(f.attributes.RA || '').trim();
+			const hit = found.find(f => !road(f)) || found[0];
+			if (hit && hit.attributes.LS) {
+				const a = hit.attributes;
+				return { land: { lsd: a.LS, section: a.SEC, township: a.TWP, range: a.RGE, meridian: a.M }, from: 'alberta', road: road(hit) };
+			}
+		}
+		const found = await ask(CANADA, { ...at(lat, lon), outFields: 'TWP,RGE,MERIDIAN' });
+		const a = found.length === 1 && found[0].attributes, west = a && /^W([1-6])$/.exec(a.MERIDIAN);
+		if (west && found[0].geometry) {
+			return { land: { ...Geo.fromTownship(found[0].geometry.rings[0], lat, lon), township: a.TWP, range: a.RGE, meridian: +west[1] }, from: 'canada' };
+		}
+		return { land: Geo.calculateLSD(lat, lon), from: 'calculated' };
+	}
+
+	return { landToPoint, pointToLand };
+})();
+
+// ═════════════════════════════════════════════
+// The page
+// ═════════════════════════════════════════════
+(function () {
+	const $ = id => document.getElementById(id);
+	const SOURCES = {
+		alberta: "Land grid: Alberta's official survey grid.",
+		canada: 'Land grid: estimated from the federal township outline. Check it on the map.',
+		calculated: 'Land grid: calculated only, because no official grid answered. It can be off by 200 m or more. Check it on the map.',
+	};
+	let now = null, turn = 0;  // turn: ignore answers to an older question
+
+	for (let z = 7; z <= 22; z++) $('zone').add(new Option(z, z));
+
+	function showUTM() {
+		const u = Geo.toUTM(now.lat, now.lon, +$('zone').value || 0);
+		$('utm').textContent = `${u.zone}${u.band} ${Math.round(u.easting)} ${Math.round(u.northing)}`;
+	}
+
+	function show(p) {
+		now = p;
+		const dd = `${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}`, label = Geo.format(p.land);
+		$('lsd-label').textContent = !p.land || p.land.lsd ? 'LSD' : p.land.quarter ? 'Quarter' : 'Section';
+		$('lsd').textContent = label || 'Outside the grid';
+		document.querySelector('[data-for=lsd]').hidden = !label;
+		$('dd').textContent = dd;
+		$('dms').textContent = Geo.formatDMS(p.lat, p.lon);
+		showUTM();
+		const at = `${p.lat.toFixed(6)},${p.lon.toFixed(6)}`;
+		$('google').href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(at);
+		$('apple').href = 'https://maps.apple.com/?ll=' + at + '&q=' + encodeURIComponent(label || at);
+		$('source').textContent = (p.road ? 'This is on a road allowance; the LSD shown is beside it. ' : '') + (SOURCES[p.from] || "LSDs only cover the Prairies and BC's Peace River area.");
+		$('nearby').textContent = p.nearby && p.nearby.length ? 'It could also be ' + p.nearby.join(', ') + '.' : '';
+		$('out').hidden = false;
+	}
+
+	async function run(asked, note) {
+		const mine = ++turn;
+		$('out').hidden = true;
+		$('status').textContent = 'Looking it up…';
+		let result;
+		if (asked.land) {
+			result = { ...await Lookup.landToPoint(asked.land), land: asked.land };
+		} else {
+			const { lat, lon } = asked.point, found = await Lookup.pointToLand(lat, lon);
+			result = { lat, lon, ...(found || { land: null }) };
+			if (result.from === 'calculated') result.nearby = Geo.neighbours(lat, lon, 150);
+		}
+		if (mine !== turn) return;
+		$('zone').value = '';
+		show(result);
+		$('status').textContent = note || (asked.guessed ? 'Read the longitude as west.' : '');
+	}
+
+	function submit() {
+		try {
+			run(Geo.parse($('q').value));
+		} catch (e) {
+			turn++;
+			$('out').hidden = true;
+			$('status').textContent = e.message;
+		}
+	}
+
+	$('form').addEventListener('submit', e => { e.preventDefault(); $('q').blur(); submit(); });
+	$('zone').addEventListener('change', showUTM);
+
+	$('here').addEventListener('click', () => {
+		const mine = ++turn;
+		$('out').hidden = true;
+		$('status').textContent = 'Finding you…';
+		navigator.geolocation.getCurrentPosition(p => {
+			if (mine !== turn) return;
+			const { latitude, longitude, accuracy } = p.coords;
+			$('q').value = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
+			run({ point: { lat: latitude, lon: longitude } }, `Your location, within about ${Math.max(1, Math.round(accuracy))} m.`);
+		}, e => {
+			if (mine === turn) $('status').textContent = e.code === 1 ? "Location is turned off for this site. Allow it in your browser's settings." : "Couldn't find your location. Try again outside.";
+		}, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+	});
+
+	document.querySelectorAll('.copy').forEach(button => button.addEventListener('click', async () => {
+		try {
+			await navigator.clipboard.writeText($(button.dataset.for).textContent);
+			button.textContent = 'Copied';
+		} catch (e) {
+			button.textContent = 'Failed';
+		}
+		setTimeout(() => { button.textContent = 'Copy'; }, 1500);
+	}));
+
+	const q = new URLSearchParams(location.search).get('q');
+	if (q) { $('q').value = q; submit(); }
+})();
+		</script>
+	</body>
+</html>

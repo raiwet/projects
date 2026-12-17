@@ -8,6 +8,7 @@ main, folder: /docs). This README isn't on the website.
 | Tool | Folder |
 |---|---|
 | [Password generator](https://raiwet.ca/tools/password-generator/) | `docs/password-generator/` |
+| [Coordinate converter](https://raiwet.ca/tools/coordinate-converter/) | `docs/coordinate-converter/` |
 
 ## Adding a tool
 
