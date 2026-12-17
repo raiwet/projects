@@ -31,7 +31,7 @@
 			/* The tool's own look. look.js swaps in the site's when you come from raiwet.ca.
 			   (:where() lets the site's styles win without any extra effort.) */
 			:where(html) { --bg: #ffffff; --text: rgba(0, 0, 0, 0.8); --brand: #b8420a; --brand-ink: #ffffff; --brand-soft: #b8420a; --pill-bg: color-mix(in srgb, var(--brand-soft) 20%, var(--bg)); color-scheme: light dark; }
-			:where(body) { margin: 0; background: var(--bg); color: var(--text); font: 0.9rem/1.6rem -apple-system, BlinkMacSystemFont, segoe ui, roboto, sans-serif; }
+			:where(body) { margin: 0; background: var(--bg); color: var(--text); font: 0.9rem/1.6rem -apple-system, BlinkMacSystemFont, avenir next, avenir, segoe ui, helvetica neue, helvetica, Cantarell, Ubuntu, roboto, noto, arial, sans-serif; }
 			:where(a) { color: inherit; }
 			@media (prefers-color-scheme: dark) {
 				:where(html) { --bg: #1d1a18; --text: rgba(255, 255, 255, 0.88); --brand: #ff9a5c; --brand-ink: #1d1a18; --brand-soft: #ff9a5c; }
@@ -39,10 +39,13 @@
 
 			[hidden] { display: none !important; }
 			.cc { max-width: 40rem; margin: 0 auto; padding: 0 25px 3rem; }
-			.nav:empty + .cc { padding-top: 3rem; }  /* no nav: the tool's own look */
+			/* The tool's own look has its logo where the site has its nav. The space for
+			   it adds up to the nav's (70px and a 3rem gap), so everything below sits in
+			   exactly the same place in both looks. */
+			.nav:empty + .cc { padding-top: calc(70px + 3rem - 64px - 1rem); }
+			html body { padding-bottom: 0; }  /* the site leaves room for its footer, which tools don't have */
 			.cc h1 { margin: 0 0 1.5rem; font-size: clamp(1.4rem, 7.6vw, 2.6rem); line-height: 1.1; }  /* one line, even on phones */
-			/* The logo only shows in the tool's own look, where there's no nav */
-			.cc .logo { display: none; width: 64px; height: 64px; margin: 0 0 1.1rem; }
+			.cc .logo { display: none; width: 64px; height: 64px; margin: 0 0 1rem; }
 			.nav:empty + .cc .logo { display: block; }
 			.cc p, .cc dd, .cc dt, .cc li { font-size: 1rem; line-height: 1.6; }
 			.cc label { display: block; margin-bottom: 0.4rem; font-size: 1rem; font-weight: 600; }
