@@ -72,6 +72,7 @@
 				cursor: pointer;
 				touch-action: manipulation;
 			}
+			.cc .map { text-decoration: none; }
 			.cc button.main { background: var(--brand); color: var(--brand-ink); }
 			.cc button.copy { flex: none; min-width: 5.6rem; padding: 0 0.8rem; font-weight: 400; }
 			.cc :is(button, .map, input, select, summary):focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
@@ -544,6 +545,9 @@ const Lookup = (function () {
 		calculated: 'Land grid: calculated only, because no official grid answered. It can be off by 200 m or more. Check it on the map.',
 	};
 	let now = null, turn = 0;  // turn: ignore answers to an older question
+
+	// Apple Maps opens in a browser on Windows and Linux, but is no use on Android
+	if (/Android/i.test(navigator.userAgent)) $('apple').hidden = true;
 
 	for (let z = 7; z <= 22; z++) $('zone').add(new Option(z, z));
 
