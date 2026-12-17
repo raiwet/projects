@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<!--
+	Link cleaner: raiwet.ca/tools/link-cleaner/
+	Takes the tracking codes and detours out of links.
+
+	Everything happens on your device. Links are never sent or saved, and the
+	Content-Security-Policy below stops the page from making data requests.
+
+	/tools/link-cleaner/?plain#LINK  shows only the cleaned link (for Apple
+	Shortcuts). LINK has to be URL encoded.
+
+	To add a tracking code or a site, edit the lists at the top of the script.
+-->
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+		<title>Link cleaner</title>
+		<meta name="description" content="Remove tracking from links, right on your device.">
+
+		<link rel="icon" type="image/png" sizes="192x192" href="icon.png">  <!-- home screens need a PNG -->
+		<link rel="icon" type="image/svg+xml" href="icon.svg">
+		<link rel="apple-touch-icon" href="icon.png">
+		<link rel="stylesheet" href="../assets/scroll.css">
+		<link rel="stylesheet" href="../assets/tool.css">
+		<style>
+			/* The tool's own colours. look.js swaps in the site's when you come from raiwet.ca. */
+			:where(html) { --brand: #1463c7; }
+			@media (prefers-color-scheme: dark) { :where(html) { --brand: #6cabff; } }
+			#out { background: var(--pill-bg); border-color: transparent; }
+		</style>
+		<script src="../assets/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
+	</head>
+	<body>
+		<!-- The page itself. It's a template so that ?plain can skip it. -->
+		<template id="page">
+			<nav class="nav" id="site-nav" data-logo></nav>
+
+			<main class="tool">
+				<h1>Links</h1>
+
+				<label for="in">Link to clean</label>
+				<textarea id="in" rows="4" placeholder="Paste a link, or text with links in it" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+				<div class="row">
+					<button type="button" id="paste">Paste</button>
+					<button type="button" id="clear">Clear</button>
+				</div>
+
+				<div id="result" hidden>
+					<label for="out">Cleaned</label>
+					<textarea id="out" rows="3" readonly></textarea>
+					<div class="row">
+						<button type="button" class="main" id="copy">Copy</button>
+						<a class="button" id="open" target="_blank" rel="noopener noreferrer">Open</a>
+					</div>
+				</div>
+				<p class="status" id="status" role="status"></p>
+
+				<details class="guide">
+					<summary><span>Guide</span></summary>
+					<h2>What it does</h2>
+					<dl>
+						<dt>Removes tracking</dt><dd>Codes that say who shared a link and where, like <code>utm_source</code>, <code>fbclid</code> and YouTube's <code>si</code>. On Amazon and eBay it also removes affiliate codes.</dd>
+						<dt>Skips the middleman</dt><dd>Google, Facebook, Outlook and others wrap links so they pass through them first. You get the real link back.</dd>
+						<dt>Keeps what matters</dt><dd>Things like a video's start time, search words and gift article codes stay.</dd>
+					</dl>
+					<p>Try the cleaned link before you send it. Once in a while a site needs something that looks like tracking.</p>
+					<h2>Short links</h2>
+					<p>Links like <code>bit.ly</code> or <code>t.co</code> hide the real address, and only opening them shows it. Open it, then clean the link you land on.</p>
+					<h2>iPhone share sheet</h2>
+					<p>In the Shortcuts app, make a shortcut with these actions, in order. In its details, turn on <b>Show in Share Sheet</b>.</p>
+					<ol>
+						<li><b>URL Encode</b>: the Shortcut Input</li>
+						<li><b>URL</b>: <code>https://raiwet.ca/tools/link-cleaner/?plain#</code> with the <b>URL Encoded Text</b> right after it</li>
+						<li><b>Get Contents of Web Page</b></li>
+						<li><b>Get Text from Input</b></li>
+						<li><b>Copy to Clipboard</b></li>
+					</ol>
+					<h2>Privacy</h2>
+					<p>Everything happens on your device. Your links are never sent or saved.</p>
+				</details>
+			</main>
+		</template>
+		<script>
+// ═════════════════════════════════════════════
+// The cleaning. Nothing in this part touches the page.
+// ═════════════════════════════════════════════
+const Links = (function () {
+	// ── Tracking codes ───────────────────────────
+	// A name ending in * matches anything that starts that way.
+
+	// Removed on every site. Only names that are never useful belong here.
+	const EVERYWHERE = `utm_* fbclid gclid dclid gbraid wbraid gad_source gad_campaignid srsltid msclkid yclid twclid ttclid
+		li_fat_id igshid igsh epik rdt_cid sccid mc_cid mc_eid _hsenc _hsmi __hstc __hssc __hsfp hsctatracking mkt_tok
+		vero_id vero_conv oly_anon_id oly_enc_id _openstat wickedid _ga _gl _gac ef_id s_kwcid rb_clickid _branch_match_id
+		_branch_referrer ml_subscriber ml_subscriber_hash _kx cmpid ncid sc_cid s_cid pk_campaign pk_kwd pk_source pk_medium
+		mtm_* matomo_* piwik_* guccounter guce_referrer guce_referrer_sig xtor at_medium at_campaign at_custom*
+		__twitter_impression ns_mchannel ns_source ns_campaign ns_linkname ns_fee`.split(/\s+/);
+
+	// Removed on certain sites. only: limits it to some pages. path: also tidies the address itself.
+	const SITES = [
+		{ host: /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/, drop: 'si feature pp ab_channel embeds_referring_euri embeds_referring_origin source_ve_path' },
+		{ host: /(^|\.)spotify\.com$/, drop: 'si nd dlsi sp_cid _branch* context pt pi' },
+		{ host: /^(music|podcasts|apps|books|tv|itunes)\.apple\.com$/, drop: 'itsct itscg ls app at ct pt mt uo' },
+		{ host: /^music\.youtube\.com$/, drop: 'si feature' },
+		{ host: /(^|\.)(twitter\.com|x\.com)$/, only: /\/status\//, drop: 's t ref_src ref_url cn cxt' },
+		{ host: /(^|\.)(instagram\.com|threads\.net|threads\.com)$/, drop: 'ig_rid ig_mid xmt slof' },
+		{ host: /(^|\.)(facebook\.com|fb\.com|fb\.watch)$/, drop: 'mibextid __cft__* __tn__ __xts__* __eep__ rdid share_url sfnsn ref refsrc fref hc_ref hc_location eid paipv notif_id notif_t acontext extid' },
+		{ host: /(^|\.)tiktok\.com$/, drop: '_r _t _d is_from_webapp is_copy_url sender_device sender_web_id web_id u_code preview_pb share_* sec_user_id sec_uid timestamp tt_from user_id ugbiz_name checksum enable_checksum refer social_sharing source' },
+		{ host: /(^|\.)reddit\.com$/, drop: 'share_id rdt ref ref_source ref_campaign correlation_id post_fullname post_index $deep_link $3p $original_url' },
+		{ host: /(^|\.)linkedin\.com$/, drop: 'trk trkinfo trkemail trackingid refid lipi lici midtoken midsig eid otptoken rcm original_referer originalsubdomain' },
+		{ host: /(^|\.)pinterest\.[a-z.]+$/, drop: 'invite_code sender sfo' },
+		{ host: /(^|\.)google\.[a-z.]+$/, only: /^\/search/, drop: 'ved ei sa usg sca_esv sca_upv sxsrf gs_lp gs_lcp gs_lcrp gs_ssp sclient oq aqs source sourceid ie oe client biw bih dpr iflsig uact rlz fbs ictx stick bvm cad pccc' },
+		{ host: /(^|\.)google\.[a-z.]+$/, only: /^\/maps/, drop: 'entry g_ep g_st' },
+		{ host: /(^|\.)(amazon|amzn)\.[a-z.]+$/, only: /\/(dp|gp\/product|gp\/aw\/d)\/[a-z0-9]{10}/i, dropAll: true, keep: 'th psc', path: p => '/dp/' + p.match(/\/(?:dp|gp\/product|gp\/aw\/d)\/([a-z0-9]{10})/i)[1] },
+		{ host: /(^|\.)amazon\.[a-z.]+$/, drop: 'tag linkcode linkid ascsubtag creative creativeasin camp ref ref_ pd_rd_* pf_rd_* _encoding qid sr sprefix crid dib dib_tag content-id cv_ct_cx smid psc', path: p => p.replace(/\/ref=[^/]*$/, '') },
+		{ host: /(^|\.)ebay\.[a-z.]+$/, only: /\/itm\//, dropAll: true, keep: 'var', path: p => p.replace(/\/itm\/(?:[^/]+\/)?(\d+).*/, '/itm/$1') },
+		{ host: /(^|\.)etsy\.com$/, drop: 'click_key click_sum ref ga_* organic_search_click frs sts external rec_type pro content_source logging_key plkey sr_prefetch pf_from bes' },
+		{ host: /(^|\.)aliexpress\.[a-z.]+$/, only: /\/item\//, dropAll: true, keep: '' },
+		{ host: /(^|\.)walmart\.(ca|com)$/, drop: 'athbdg athcpid athpgid athcgid athznid athieid athstid athguid athena adsredirect wmlspartner sourceid affp1 affilliateid veh from classtype' },
+		{ host: /(^|\.)netflix\.com$/, drop: 'trackid trkid tctx s vlang clip' },
+		{ host: /(^|\.)(nytimes|theathletic)\.com$/, drop: 'smid smtyp sgrp pgtype referringsource' },
+		{ host: /(^|\.)medium\.com$/, drop: 'source' },
+		{ host: /(^|\.)substack\.com$/, drop: 'r publication_id post_id isfreemail triedredirect showwelcomeonshare' },
+		{ host: /(^|\.)(cbc|ctvnews|globalnews)\.ca$/, drop: 'cmp __vfz ref' },
+		{ host: /(^|\.)(bbc\.com|bbc\.co\.uk)$/, drop: 'at_* ocid' },
+		{ host: /(^|\.)imdb\.com$/, drop: 'ref_ pf_rd_*' },
+		{ host: /(^|\.)twitch\.tv$/, drop: 'tt_content tt_medium' },
+	].map(s => ({ ...s, drop: (s.drop || '').split(' '), keep: s.keep === undefined ? null : s.keep.split(' ') }));
+
+	// Links that only pass you along to another one: which code holds the real address
+	const WRAPPERS = [
+		[/^(www\.)?google\.[a-z.]+\/url$/, ['url', 'q']],
+		[/^(l|lm)\.(facebook|messenger)\.com\/l\.php$/, ['u']],
+		[/^l\.(instagram|threads)\.(com|net)\/?$/, ['u']],
+		[/^(www\.)?youtube\.com\/redirect$/, ['q']],
+		[/^out\.reddit\.com\//, ['url']],
+		[/^(www\.)?linkedin\.com\/(redir\/redirect|safety\/go)\/?$/, ['url']],
+		[/safelinks\.protection\.outlook\.com\//, ['url']],
+		[/^(www\.)?duckduckgo\.com\/l\/?$/, ['uddg']],
+		[/^steamcommunity\.com\/linkfilter\/?$/, ['u', 'url']],
+		[/^(www\.)?slack-redir\.net\/link$/, ['url']],
+		[/^(www\.)?(tiktok\.com)\/link\/v2$/, ['target']],
+		[/^t\.umblr\.com\/redirect$/, ['z']],
+		[/^href\.li\/?$/, null],
+	];
+
+	const SHORT = /^(bit\.ly|t\.co|tinyurl\.com|ow\.ly|buff\.ly|is\.gd|goo\.gl|maps\.app\.goo\.gl|share\.google|amzn\.to|amzn\.com|a\.co|lnkd\.in|fb\.me|redd\.it|pin\.it|spotify\.link|spoti\.fi|vm\.tiktok\.com|vt\.tiktok\.com|ebay\.us|etsy\.me|apple\.co|trib\.al|dlvr\.it|rb\.gy|cutt\.ly|t\.ly|shorturl\.at|on\.soundcloud\.com)$/;
+
+	// ── Working on one link ──────────────────────
+
+	const listed = (name, list) => list.some(x => x && (x.endsWith('*') ? name.startsWith(x.slice(0, -1)) : name === x));
+	const decode = s => { try { return decodeURIComponent(s.replace(/\+/g, ' ')); } catch (e) { return s; } };
+
+	function unwrap(url) {
+		const at = url.hostname + url.pathname;
+		for (const [pattern, names] of WRAPPERS) {
+			if (!pattern.test(at)) continue;
+			if (!names) return /^\?https?:/.test(url.search) ? url.search.slice(1) : null;
+			for (const name of names) {
+				const inner = url.searchParams.get(name);
+				if (inner && /^https?:\/\//i.test(inner)) return inner;
+			}
+		}
+		return null;
+	}
+
+	// The link is edited as text, not rebuilt, so everything kept stays exactly as it was
+	function clean(link) {
+		const removed = [], skipped = [];
+		let url;
+		for (let i = 0; i < 6; i++) {
+			try { url = new URL(link); } catch (e) { return { link, removed, skipped, short: false }; }
+			const inner = unwrap(url);
+			if (!inner) break;
+			skipped.push(url.hostname.replace(/^www\./, ''));
+			link = inner;
+		}
+		const host = url.hostname.toLowerCase(), sites = SITES.filter(s => s.host.test(host) && (!s.only || s.only.test(url.pathname)));
+		let [, base, search = '', hash = ''] = link.match(/^([^?#]*)(\?[^#]*)?(#[\s\S]*)?$/);
+
+		const kept = search.slice(1).split('&').filter(part => {
+			if (!part) return false;
+			const name = decode(part.split('=')[0]).toLowerCase();
+			const all = sites.find(s => s.dropAll);
+			const drop = all ? !all.keep.includes(name) : listed(name, EVERYWHERE) || sites.some(s => listed(name, s.drop));
+			if (drop) removed.push(decode(part.split('=')[0]));
+			return !drop;
+		});
+
+		const shaped = sites.find(s => s.path);
+		if (shaped) {
+			const [, start, path] = base.match(/^([a-z][a-z0-9+.-]*:\/\/[^/]*)(.*)$/i), next = shaped.path(path);
+			if (next !== path) { base = start + next; removed.push('extra text in the address'); }
+		}
+		if (/^#(utm_|xtor=|at_medium|fbclid|Echobox=)/i.test(hash)) { removed.push(hash.slice(1).split('=')[0]); hash = ''; }
+
+		return { link: base + (kept.length ? '?' + kept.join('&') : '') + hash, removed, skipped, short: SHORT.test(host) };
+	}
+
+	// ── Working on whatever was pasted ───────────
+
+	function cleanText(text) {
+		const total = { text, links: [], removed: [], skipped: [], short: false };
+		const one = raw => {
+			const r = clean(raw);
+			total.links.push(r.link);
+			total.removed.push(...r.removed);
+			total.skipped.push(...r.skipped);
+			total.short = total.short || r.short;
+			return r.link;
+		};
+		const bare = text.trim();
+		if (/^(?!https?:)[a-z0-9-]+(\.[a-z0-9-]+)+([/?#]\S*)?$/i.test(bare)) {  // example.com/page, with no https://
+			total.text = one('https://' + bare);
+			return total;
+		}
+		total.text = text.replace(/https?:\/\/[^\s<>"“”]+/gi, match => {
+			// Punctuation at the end belongs to the sentence, and so does a bracket with no partner
+			let end = '';
+			for (;;) {
+				const last = match.slice(-1);
+				if (/[.,;:!?'’*]/.test(last) || (last === ')' && match.split('(').length < match.split(')').length) || (last === ']' && !match.includes('['))) {
+					end = last + end;
+					match = match.slice(0, -1);
+				} else break;
+			}
+			return one(match) + end;
+		});
+		if (total.links.length === 1 && text.trim() === bare && /^https?:\/\/\S+$/i.test(bare)) total.text = total.text.trim();
+		return total;
+	}
+
+	return { clean, cleanText };
+})();
+		</script>
+
+		<script>
+(function () {
+	// ── ?plain#LINK: just the cleaned link, for Shortcuts ──
+	// The link goes after the #, a part browsers never send to the website.
+	if (new URLSearchParams(location.search).has('plain')) {
+		let given = location.hash.slice(1);
+		try { given = decodeURIComponent(given); } catch (e) {}
+		const only = document.createElement('span');
+		only.style.whiteSpace = 'pre-wrap';
+		only.textContent = Links.cleanText(given).text;
+		document.body.replaceChildren(only);
+		return;
+	}
+
+	document.body.append(document.getElementById('page').content.cloneNode(true));
+	const $ = id => document.getElementById(id);
+	const unique = list => [...new Set(list)];
+
+	function update() {
+		const r = Links.cleanText($('in').value), any = r.links.length > 0;
+		$('result').hidden = !any;
+		$('out').value = r.text;
+		const single = r.links.length === 1 && r.text === r.links[0];
+		$('open').hidden = !single;
+		if (single) $('open').href = r.text; else $('open').removeAttribute('href');
+
+		const notes = [];
+		if (r.skipped.length) notes.push('Skipped the detour through ' + unique(r.skipped).join(' and ') + '.');
+		if (r.removed.length) notes.push('Removed ' + unique(r.removed).join(', ') + '.');
+		if (any && !notes.length && !r.short) notes.push('Already clean.');
+		if (r.short) notes.push('This is a short link, so the real address is hidden. Open it, then clean the link you land on.');
+		if (!any && $('in').value.trim()) notes.push('No links in there.');
+		$('status').textContent = notes.join(' ');
+	}
+
+	$('in').addEventListener('input', update);
+	$('clear').addEventListener('click', () => { $('in').value = ''; update(); $('in').focus(); });
+	$('paste').addEventListener('click', async () => {
+		try {
+			$('in').value = await navigator.clipboard.readText();
+			update();
+		} catch (e) {
+			$('status').textContent = "Couldn't read the clipboard. Paste into the box instead.";
+		}
+	});
+	$('copy').addEventListener('click', async () => {
+		try {
+			await navigator.clipboard.writeText($('out').value);
+			$('copy').textContent = 'Copied';
+		} catch (e) {
+			$('out').select();
+			$('copy').textContent = 'Select and copy';
+		}
+		setTimeout(() => { $('copy').textContent = 'Copy'; }, 1500);
+	});
+})();
+		</script>
+	</body>
+</html>

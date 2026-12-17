@@ -9,6 +9,9 @@ main, folder: /docs). This README isn't on the website.
 |---|---|
 | [Password generator](https://raiwet.ca/tools/password-generator/) | `docs/password-generator/` |
 | [Coordinate converter](https://raiwet.ca/tools/coordinate-converter/) | `docs/coordinate-converter/` |
+| [Link cleaner](https://raiwet.ca/tools/link-cleaner/) | `docs/link-cleaner/` |
+| [QR code maker](https://raiwet.ca/tools/qr-code-maker/) | `docs/qr-code-maker/` |
+| [Text cleaner](https://raiwet.ca/tools/text-cleaner/) | `docs/text-cleaner/` |
 
 ## Adding a tool
 
@@ -32,6 +35,10 @@ colours, name and icon, with no nav. The address is the same for both.
 
 `docs/assets/scroll.css` styles the scroll bars and keeps pages from shifting
 when one appears. A new tool needs its `<link>` line too.
+
+`docs/assets/tool.css` has shared styles for buttons, boxes, choices and the
+guide. The link cleaner, QR code maker and text cleaner use it; the two older
+tools have their own.
 
 Only the Tools page has the site's footer. There's no `CNAME` file here: the
 main site's repo already sets the domain.

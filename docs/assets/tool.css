@@ -1,0 +1,110 @@
+/* ─────────────────────────────────────────────
+   Shared parts for tools: page, buttons, boxes, choices and the guide.
+   Each tool sets its own --brand colour at the top of its page. The site's
+   look replaces those colours when you come from raiwet.ca (see look.js).
+   :where() keeps these easy to override.
+   ───────────────────────────────────────────── */
+
+:where(html) {
+	--bg: #ffffff;
+	--text: rgba(0, 0, 0, 0.8);
+	--brand-ink: #ffffff;
+	--brand-soft: var(--brand);
+	--pill-bg: color-mix(in srgb, var(--brand-soft) 20%, var(--bg));
+	color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+	:where(html) {
+		--bg: #1b1b1d;
+		--text: rgba(255, 255, 255, 0.88);
+		--brand-ink: #1b1b1d;
+	}
+}
+
+:where(body) {
+	margin: 0;
+	background: var(--bg);
+	color: var(--text);
+	font: 0.9rem/1.6rem -apple-system, BlinkMacSystemFont, segoe ui, roboto, sans-serif;
+}
+
+[hidden] { display: none !important; }
+
+.tool { max-width: 40rem; margin: 0 auto; padding: 0 25px 3rem; }
+.nav:empty + .tool { padding-top: 3rem; }  /* no nav: the tool's own look */
+
+.tool h1 { margin: 0 0 1.5rem; font-size: 2.6rem; line-height: 1.1; }
+.tool :is(p, li, dt, dd) { font-size: 1rem; line-height: 1.6; }
+.tool label, .tool legend { display: block; margin: 0 0 0.4rem; padding: 0; font-size: 1rem; font-weight: 600; }
+.tool fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.tool a { color: inherit; text-decoration: underline; text-decoration-color: var(--brand); text-underline-offset: 0.2em; }
+.tool .status { min-height: 1.6rem; margin: 0.6rem 0 1rem; overflow-wrap: anywhere; }
+.tool .muted { color: color-mix(in srgb, var(--text) 80%, transparent); }
+
+/* ── Boxes to type in ─────────────────────────── */
+
+.tool :is([type="text"], [type="email"], [type="tel"], [type="url"], select, textarea) {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 48px;
+	padding: 0 1.1rem;
+	border: 2px solid var(--brand);
+	border-radius: 24px;
+	background: var(--bg);
+	color: var(--text);
+	font: inherit;
+	font-size: 1rem;  /* smaller than this makes iPhones zoom in */
+}
+.tool textarea:not([type]) { display: block; padding: 0.8rem 1.1rem; border-radius: 20px; line-height: 1.5; resize: vertical; }
+
+/* ── Buttons ──────────────────────────────────── */
+
+.tool :is(button, .button) {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	min-height: 44px;
+	padding: 0.3rem 1.2rem;
+	border: 2px solid var(--brand);
+	border-radius: 22px;
+	background: none;
+	color: var(--text);
+	font: inherit;
+	font-size: 1rem;
+	font-weight: 600;
+	line-height: 1.3;
+	text-decoration: none;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+.tool button.main { background: var(--brand); color: var(--brand-ink); }
+.tool button:disabled { opacity: 0.45; cursor: default; }
+.tool :is(button, .button, input, select, textarea, summary):focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+
+.row { display: flex; flex-wrap: wrap; gap: 0.8rem; margin: 0.9rem 0; }
+.row > * { flex: 1; }
+
+/* Pick one (or tick any): radio buttons and checkboxes that look like pills */
+.choices { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.choices label { position: relative; margin: 0; font-weight: 400; }
+.choices input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.choices span { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 44px; padding: 0 1.1rem; border: 2px solid var(--brand); border-radius: 22px; }
+.choices input:checked + span { background: var(--brand); color: var(--brand-ink); }
+.choices input:focus-visible + span { outline: 3px solid var(--text); outline-offset: 2px; }
+
+/* ── Guide ────────────────────────────────────── */
+
+.guide { margin-top: 2.5rem; padding: 0 1.2rem; border: 2px solid var(--pill-bg); border-radius: 20px; }
+.guide summary { margin: 0 -1.2rem; padding: 0.8rem 1.2rem; border-radius: 18px; font-size: 1.05rem; font-weight: 600; cursor: pointer; }
+.guide summary span { margin-left: 0.5rem; }
+.guide summary::marker { color: var(--brand); }
+.guide h2 { margin: 1.2rem 0 0.4rem; font-size: 1.15rem; }
+.guide p { margin: 0.3rem 0 0.8rem; }
+.guide ol { margin: 0 0 1.2rem; padding-left: 1.4rem; }
+.guide li::marker { color: var(--brand); }
+.guide dl { margin: 0 0 1rem; }
+.guide dt { font-weight: 600; }
+.guide dd { margin: 0 0 0.6rem; }
+.guide code { font-size: 0.95em; overflow-wrap: anywhere; }
