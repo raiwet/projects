@@ -34,7 +34,10 @@
 .tool { max-width: 40rem; margin: 0 auto; padding: 0 25px 3rem; }
 .nav:empty + .tool { padding-top: 3rem; }  /* no nav: the tool's own look */
 
-.tool h1 { margin: 0 0 1.5rem; font-size: 2.6rem; line-height: 1.1; }
+/* The logo only shows in the tool's own look, where there's no nav */
+.tool .logo { display: none; width: 64px; height: 64px; margin: 0 0 1.1rem; }
+.nav:empty + .tool .logo { display: block; }
+.tool h1 { margin: 0 0 1.5rem; font-size: clamp(1.4rem, 7.6vw, 2.6rem); line-height: 1.1; }  /* one line, even on phones */
 .tool :is(p, li, dt, dd) { font-size: 1rem; line-height: 1.6; }
 .tool label, .tool legend { display: block; margin: 0 0 0.4rem; padding: 0; font-size: 1rem; font-weight: 600; }
 .tool fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }

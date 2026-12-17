@@ -33,6 +33,9 @@ colours, name and icon, with no nav. The address is the same for both.
   `<script>` line above `<style>`, and `<nav class="nav" id="site-nav"
   data-logo></nav>` right before `<main>`. Copy them from another tool.
 
+The title is the tool's full name. Its icon goes right above, as
+`<img class="logo" src="icon.svg" alt="">`, and only shows in its own look.
+
 `docs/assets/scroll.css` styles the scroll bars and keeps pages from shifting
 when one appears. A new tool needs its `<link>` line too.
 

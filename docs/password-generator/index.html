@@ -49,7 +49,10 @@
 
 			.pw { max-width: 40rem; margin: 0 auto; padding: 0 25px 3rem; }
 			.nav:empty + .pw { padding-top: 3rem; }  /* no nav: the tool's own look */
-			.pw h1 { margin: 0 0 1.5rem; font-size: 2.6rem; line-height: 1.1; }
+			.pw h1 { margin: 0 0 1.5rem; font-size: clamp(1.4rem, 7.6vw, 2.6rem); line-height: 1.1; }  /* one line, even on phones */
+			/* The logo only shows in the tool's own look, where there's no nav */
+			.pw .logo { display: none; width: 64px; height: 64px; margin: 0 0 1.1rem; }
+			.nav:empty + .pw .logo { display: block; }
 
 			#password { white-space: pre-wrap; }
 			.pw-result {
@@ -140,7 +143,8 @@
 			<nav class="nav" id="site-nav" data-logo></nav>
 
 			<main class="pw">
-				<h1>Password</h1>
+				<img class="logo" src="icon.svg" alt="">
+				<h1>Password generator</h1>
 
 				<div class="pw-result" id="result"><div id="password"></div></div>
 				<p class="pw-info"><span id="info"></span> <b id="status" role="status"></b></p>

@@ -40,7 +40,10 @@
 			[hidden] { display: none !important; }
 			.cc { max-width: 40rem; margin: 0 auto; padding: 0 25px 3rem; }
 			.nav:empty + .cc { padding-top: 3rem; }  /* no nav: the tool's own look */
-			.cc h1 { margin: 0 0 1.5rem; font-size: 2.6rem; line-height: 1.1; }
+			.cc h1 { margin: 0 0 1.5rem; font-size: clamp(1.4rem, 7.6vw, 2.6rem); line-height: 1.1; }  /* one line, even on phones */
+			/* The logo only shows in the tool's own look, where there's no nav */
+			.cc .logo { display: none; width: 64px; height: 64px; margin: 0 0 1.1rem; }
+			.nav:empty + .cc .logo { display: block; }
 			.cc p, .cc dd, .cc dt, .cc li { font-size: 1rem; line-height: 1.6; }
 			.cc label { display: block; margin-bottom: 0.4rem; font-size: 1rem; font-weight: 600; }
 			.cc input, .cc select {
@@ -108,7 +111,8 @@
 		<nav class="nav" id="site-nav" data-logo></nav>
 
 		<main class="cc">
-			<h1>Coordinates</h1>
+			<img class="logo" src="icon.svg" alt="">
+			<h1>Coordinate converter</h1>
 
 			<form id="form">
 				<label for="q">LSD, lat/long or UTM</label>
