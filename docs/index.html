@@ -32,8 +32,10 @@
 		<style>
 			.now h1 { margin-bottom: 2rem; }
 			.tool { position: relative; display: flex; align-items: flex-start; gap: 1.1rem; }
-			.tool img { flex: none; border-radius: 12px; }
+			.tool img { flex: none; }
 			.tool h2 { margin-bottom: 0.3rem; }
+			.tool h2 a { text-decoration: none; transition: color 0.2s; }
+			.tool:hover h2 a { color: var(--brand); }
 			.tool h2 a::after { content: ""; position: absolute; inset: 0; }  /* the whole row opens the tool */
 		</style>
 	</head>
@@ -46,14 +48,14 @@
 			<!-- One section per tool. To add one, copy a section and change the
 			     folder name (twice), title and description. -->
 			<section class="tool">
-				<img src="password-generator/icon.png" alt="" width="52" height="52">
+				<img src="password-generator/icon.svg" alt="" width="52" height="52">
 				<div>
 					<h2><a href="password-generator/">Password generator</a></h2>
 					<p>Makes passwords from random words. Runs entirely on your device.</p>
 				</div>
 			</section>
 			<section class="tool">
-				<img src="coordinate-converter/icon.png" alt="" width="52" height="52">
+				<img src="coordinate-converter/icon.svg" alt="" width="52" height="52">
 				<div>
 					<h2><a href="coordinate-converter/">Coordinate converter</a></h2>
 					<p>Converts between LSD, latitude/longitude and UTM, with map links.</p>

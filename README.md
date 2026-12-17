@@ -24,8 +24,8 @@ Opened any other way (typed, shared, a home-screen icon), it has its own
 colours, name and icon, with no nav. The address is the same for both.
 
 - A tool's page is written as its own look. Its colours are at the top of its
-  `<style>`: one line for light, one for dark. Its icon is `icon.png`
-  (192 × 192) in its folder.
+  `<style>`: one line for light, one for dark. Its icon is `icon.svg`, plus a
+  square 192 × 192 `icon.png` for home screens, both in its folder.
 - `docs/assets/look.js` adds the site's look. A new tool needs its
   `<script>` line above `<style>`, and `<nav class="nav" id="site-nav"
   data-logo></nav>` right before `<main>`. Copy them from another tool.
