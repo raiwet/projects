@@ -33,13 +33,10 @@
 
 		<link rel="icon" type="image/png" href="icon.png">
 		<link rel="apple-touch-icon" href="icon.png">
+		<link rel="stylesheet" href="../assets/scroll.css">
 		<script src="../assets/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
 
 		<style>
-			/* Always leave room for the scroll bar, so the page doesn't move when one appears */
-			html { scrollbar-gutter: stable; }
-			@supports not (scrollbar-gutter: stable) { html { overflow-y: scroll; } }
-
 			/* The tool's own look. look.js swaps in the site's when you come from raiwet.ca.
 			   (:where() lets the site's styles win without any extra effort.) */
 			:where(html) { --bg: #ffffff; --text: rgba(0, 0, 0, 0.8); --brand: #562bd9; --brand-ink: #ffffff; --brand-soft: #562bd9; --pill-bg: color-mix(in srgb, var(--brand-soft) 20%, var(--bg)); color-scheme: light dark; }

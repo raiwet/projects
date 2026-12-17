@@ -30,8 +30,8 @@ colours, name and icon, with no nav. The address is the same for both.
   `<script>` line above `<style>`, and `<nav class="nav" id="site-nav"
   data-logo></nav>` right before `<main>`. Copy them from another tool.
 
-Every page also starts its `<style>` with the scroll bar rules, so nothing
-shifts when a guide is opened. Copy those too.
+`docs/assets/scroll.css` styles the scroll bars and keeps pages from shifting
+when one appears. A new tool needs its `<link>` line too.
 
 Only the Tools page has the site's footer. There's no `CNAME` file here: the
 main site's repo already sets the domain.
