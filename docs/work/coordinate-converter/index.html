@@ -109,6 +109,13 @@
 			.guide dd { margin: 0 0 0.6rem; }
 			.guide code { font-size: 0.95em; overflow-wrap: anywhere; }
 			.guide a { text-decoration: underline; text-decoration-color: var(--brand); text-underline-offset: 0.2em; }
+			/* On a computer: what you typed on the left, the answers beside it */
+			@media (min-width: 960px) {
+				.cc { max-width: calc(900px + 50px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); column-gap: 2.5rem; align-items: start;
+					grid-template-areas: "logo logo" "title title" "form out" "status out" "guide guide"; grid-template-rows: auto auto auto 1fr auto; }
+				.cc > .logo { grid-area: logo; } .cc > h1 { grid-area: title; } .cc > form { grid-area: form; } .cc > .status { grid-area: status; }
+				.cc > #out { grid-area: out; margin-top: 0; } .cc > .guide { grid-area: guide; }
+			}
 		</style>
 	</head>
 	<body>

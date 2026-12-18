@@ -37,6 +37,16 @@
 			.tick { display: flex !important; align-items: center; gap: 0.5rem; margin: 0 !important; font-weight: 400 !important; }
 			.tick input { flex: none; width: 1.4rem; height: 1.4rem; margin: 0; accent-color: var(--brand); }
 			.ticks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.4rem; }
+			/* On a computer: your text on the left, staying in view, and the buttons beside it */
+			@media (min-width: 960px) {
+				main.tool { max-width: calc(900px + 50px); display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); column-gap: 2.5rem; align-items: start; }
+				main.tool > * { grid-column: 1 / -1; }
+				main.tool > .editor { grid-column: 1; position: sticky; top: 1.5rem; }
+				main.tool > .side { grid-column: 2; }
+				.editor #text { height: calc(100vh - 14rem); min-height: 20rem; }
+				.side .sticky { position: static; margin: 0; padding: 0; }
+				.side .sticky .row:first-child { margin-top: 2rem; }
+			}
 		</style>
 		<script src="../../assets/js/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
 	</head>
@@ -47,95 +57,99 @@
 			<img class="logo" src="../../assets/svg/text-cleaner.svg" alt="">
 			<h1>Text Cleaner</h1>
 
-			<label for="text">Your text</label>
-			<textarea id="text" placeholder="Paste or type something" spellcheck="false"></textarea>
-			<p class="counts muted" id="counts"></p>
+			<div class="editor">
+				<label for="text">Your text</label>
+				<textarea id="text" placeholder="Paste or type something" spellcheck="false"></textarea>
+				<p class="counts muted" id="counts"></p>
 
-			<div class="sticky">
-				<div class="row">
-					<button type="button" class="main" id="quick" data-do="quick">Quick clean</button>
-					<button type="button" id="copy">Copy</button>
-				</div>
-				<div class="row">
-					<button type="button" id="undo" disabled>Undo</button>
-					<button type="button" id="redo" disabled>Redo</button>
-					<button type="button" id="paste">Paste</button>
-					<button type="button" id="clear">Clear</button>
-				</div>
 			</div>
-			<p class="status" id="status" role="status"></p>
-
-			<fieldset class="group">
-				<legend>Spaces and lines</legend>
-				<div class="choices">
-					<button type="button" data-do="trim">Trim</button>
-					<button type="button" data-do="spaces">Single spaces</button>
-					<button type="button" data-do="tabs">Tabs to spaces</button>
-					<button type="button" data-do="noblank">Remove blank lines</button>
-					<button type="button" data-do="oneblank">One blank line at most</button>
-					<button type="button" data-do="unwrap">Join broken lines</button>
-					<button type="button" data-do="oneline">All on one line</button>
-					<button type="button" data-do="nospaces">Remove all spaces</button>
+			<div class="side">
+				<div class="sticky">
+					<div class="row">
+						<button type="button" class="main" id="quick" data-do="quick">Quick clean</button>
+						<button type="button" id="copy">Copy</button>
+					</div>
+					<div class="row">
+						<button type="button" id="undo" disabled>Undo</button>
+						<button type="button" id="redo" disabled>Redo</button>
+						<button type="button" id="paste">Paste</button>
+						<button type="button" id="clear">Clear</button>
+					</div>
 				</div>
-			</fieldset>
+				<p class="status" id="status" role="status"></p>
 
-			<fieldset class="group">
-				<legend>Capitals</legend>
-				<div class="choices">
-					<button type="button" data-do="sentence">Sentence case</button>
-					<button type="button" data-do="title">Title Case</button>
-					<button type="button" data-do="lower">lowercase</button>
-					<button type="button" data-do="upper">UPPERCASE</button>
-					<button type="button" data-do="swap">sWAP cASE</button>
-					<button type="button" data-do="camel">camelCase</button>
-					<button type="button" data-do="snake">snake_case</button>
-					<button type="button" data-do="kebab">kebab-case</button>
-				</div>
-			</fieldset>
+				<fieldset class="group">
+					<legend>Spaces and lines</legend>
+					<div class="choices">
+						<button type="button" data-do="trim">Trim</button>
+						<button type="button" data-do="spaces">Single spaces</button>
+						<button type="button" data-do="tabs">Tabs to spaces</button>
+						<button type="button" data-do="noblank">Remove blank lines</button>
+						<button type="button" data-do="oneblank">One blank line at most</button>
+						<button type="button" data-do="unwrap">Join broken lines</button>
+						<button type="button" data-do="oneline">All on one line</button>
+						<button type="button" data-do="nospaces">Remove all spaces</button>
+					</div>
+				</fieldset>
 
-			<fieldset class="group">
-				<legend>Characters</legend>
-				<div class="choices">
-					<button type="button" data-do="hidden">Remove hidden characters</button>
-					<button type="button" data-do="straight">Straight quotes and dashes</button>
-					<button type="button" data-do="curly">Curly quotes and dashes</button>
-					<button type="button" data-do="accents">Remove accents</button>
-					<button type="button" data-do="emoji">Remove emoji</button>
-					<button type="button" data-do="punctuation">Remove punctuation</button>
-					<button type="button" data-do="numbers">Remove numbers</button>
-					<button type="button" data-do="html">Remove HTML</button>
-					<button type="button" data-do="markdown">Remove Markdown</button>
-				</div>
-			</fieldset>
+				<fieldset class="group">
+					<legend>Capitals</legend>
+					<div class="choices">
+						<button type="button" data-do="sentence">Sentence case</button>
+						<button type="button" data-do="title">Title Case</button>
+						<button type="button" data-do="lower">lowercase</button>
+						<button type="button" data-do="upper">UPPERCASE</button>
+						<button type="button" data-do="swap">sWAP cASE</button>
+						<button type="button" data-do="camel">camelCase</button>
+						<button type="button" data-do="snake">snake_case</button>
+						<button type="button" data-do="kebab">kebab-case</button>
+					</div>
+				</fieldset>
 
-			<fieldset class="group">
-				<legend>Lists</legend>
-				<div class="choices">
-					<button type="button" data-do="sort">Sort A to Z</button>
-					<button type="button" data-do="unsort">Sort Z to A</button>
-					<button type="button" data-do="dedupe">Remove duplicates</button>
-					<button type="button" data-do="reverse">Reverse order</button>
-					<button type="button" data-do="shuffle">Shuffle</button>
-					<button type="button" data-do="number">Number the lines</button>
-					<button type="button" data-do="bullet">Add bullets</button>
-					<button type="button" data-do="unbullet">Remove bullets and numbers</button>
-					<button type="button" data-do="commas">Lines to commas</button>
-					<button type="button" data-do="lines">Commas to lines</button>
-				</div>
-			</fieldset>
+				<fieldset class="group">
+					<legend>Characters</legend>
+					<div class="choices">
+						<button type="button" data-do="hidden">Remove hidden characters</button>
+						<button type="button" data-do="straight">Straight quotes and dashes</button>
+						<button type="button" data-do="curly">Curly quotes and dashes</button>
+						<button type="button" data-do="accents">Remove accents</button>
+						<button type="button" data-do="emoji">Remove emoji</button>
+						<button type="button" data-do="punctuation">Remove punctuation</button>
+						<button type="button" data-do="numbers">Remove numbers</button>
+						<button type="button" data-do="html">Remove HTML</button>
+						<button type="button" data-do="markdown">Remove Markdown</button>
+					</div>
+				</fieldset>
 
-			<form class="group" id="replace-form">
-				<div class="replace">
-					<div><label for="find">Find</label><input id="find" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
-					<div><label for="with">Replace with</label><input id="with" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
-				</div>
-				<div class="ticks">
-					<button>Replace all</button>
-					<label class="tick"><input type="checkbox" id="case"> Match capitals</label>
-					<label class="tick"><input type="checkbox" id="regex"> Pattern (regex)</label>
-				</div>
-			</form>
+				<fieldset class="group">
+					<legend>Lists</legend>
+					<div class="choices">
+						<button type="button" data-do="sort">Sort A to Z</button>
+						<button type="button" data-do="unsort">Sort Z to A</button>
+						<button type="button" data-do="dedupe">Remove duplicates</button>
+						<button type="button" data-do="reverse">Reverse order</button>
+						<button type="button" data-do="shuffle">Shuffle</button>
+						<button type="button" data-do="number">Number the lines</button>
+						<button type="button" data-do="bullet">Add bullets</button>
+						<button type="button" data-do="unbullet">Remove bullets and numbers</button>
+						<button type="button" data-do="commas">Lines to commas</button>
+						<button type="button" data-do="lines">Commas to lines</button>
+					</div>
+				</fieldset>
 
+				<form class="group" id="replace-form">
+					<div class="replace">
+						<div><label for="find">Find</label><input id="find" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+						<div><label for="with">Replace with</label><input id="with" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+					</div>
+					<div class="ticks">
+						<button>Replace all</button>
+						<label class="tick"><input type="checkbox" id="case"> Match capitals</label>
+						<label class="tick"><input type="checkbox" id="regex"> Pattern (regex)</label>
+					</div>
+				</form>
+
+			</div>
 			<details class="guide">
 				<summary><span>Guide</span></summary>
 				<h2>How it works</h2>

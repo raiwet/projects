@@ -34,7 +34,26 @@
 			.tool section > * + * { margin-top: 1rem; }
 
 			/* Log, History, Progress */
-			.views { display: grid; grid-template-columns: repeat(3, 1fr); }
+			.views { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; padding: 4px; border-radius: 999px; background: var(--pill-bg); }
+			.views span { min-height: 40px; padding: 0 1rem; border: 0; font-weight: 500; transition: background-color 0.15s, color 0.15s; }
+			.views label:hover input:not(:checked) + span { background: color-mix(in srgb, var(--brand) 12%, transparent); }
+			.views input:checked + span { background: var(--brand); color: var(--brand-ink); font-weight: 600; }
+			.views input:focus-visible + span { outline-offset: -3px; }
+
+			/* On a computer: as wide as the rest of the site, with a column beside the form */
+			@media (min-width: 960px) {
+				main.tool { max-width: calc(900px + 50px); }
+				.views { display: inline-grid; grid-template-columns: repeat(3, 8.5rem); }
+				.side-split:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); column-gap: 2.5rem; align-items: start; }
+				.side-split > * { grid-column: 1; }
+				.side-split > .side { grid-column: 2; grid-row: 1 / span 40; position: sticky; top: 1.5rem; margin-top: 0 !important; }
+				.side-split:not(:has(> .side:not([hidden]):not(:empty))) { max-width: 40rem; grid-template-columns: minmax(0, 1fr); }
+				.side-split > .side:empty { display: none; }  /* nothing beside it: keep the form a comfortable width */
+				dialog { width: min(48rem, calc(100% - 3rem)); }
+				.history-cols { columns: 2; column-gap: 2.5rem; }
+				.history-cols > * { break-inside: avoid; }
+			}
+			@media (max-width: 959px) { .desk-only { display: none !important; } }
 			.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; margin: 0.8rem 0 1.4rem; }
 			.bar .sync { flex: 1 1 12rem; margin: 0; font-size: 0.95rem; line-height: 1.4; }
 			/* Settings and Guide, under everything */
@@ -149,7 +168,7 @@
 			</div>
 
 			<!-- ── Log ─────────────────────────────── -->
-			<section id="view-log">
+			<section id="view-log" class="side-split">
 				<div class="editing" id="editing" hidden>
 					<span>Editing <b id="editing-name"></b></span>
 					<button type="button" id="cancel-edit">Cancel</button>
@@ -194,7 +213,7 @@
 					</div>
 				</div>
 				<p class="status" id="status" role="status"></p>
-				<div id="day"></div>
+				<div class="side" id="day"></div>
 			</section>
 
 			<!-- ── History ─────────────────────────── -->

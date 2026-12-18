@@ -45,6 +45,14 @@
 			.colours input[type="color"] { width: 44px; height: 44px; padding: 3px; border: 2px solid var(--brand); border-radius: 14px; background: none; cursor: pointer; }
 			.colours input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
 			.colours input[type="color"]::-webkit-color-swatch { border: 1px solid rgba(128, 128, 128, 0.5); border-radius: 8px; }
+			/* On a computer: what goes in on the left, the code beside it */
+			@media (min-width: 960px) {
+				main.tool { max-width: calc(900px + 50px); }
+				#form { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 3rem; align-items: start; }
+				#form > * { grid-column: 1; }
+				#form > .out { grid-column: 2; grid-row: 1 / span 20; position: sticky; top: 1.5rem; }
+				#form > .out .preview { margin-top: 0; }
+			}
 		</style>
 		<script src="../../assets/js/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
 	</head>
@@ -95,18 +103,20 @@
 					<div><label for="message">Message</label><textarea id="message" rows="3"></textarea></div>
 				</div>
 
-				<div class="preview" id="preview"><p class="muted">Your QR code will show up here.</p></div>
-				<p class="status" id="status" role="status"></p>
+				<div class="out">
+					<div class="preview" id="preview"><p class="muted">Your QR code will show up here.</p></div>
+					<p class="status" id="status" role="status"></p>
 
-				<div class="row">
-					<button type="button" class="main" id="svg" disabled>Save SVG</button>
-					<button type="button" id="png" disabled>Save PNG</button>
-				</div>
-				<div class="row">
-					<button type="button" id="copy" disabled>Copy image</button>
-					<button type="button" id="share" hidden disabled>Share</button>
-				</div>
+					<div class="row">
+						<button type="button" class="main" id="svg" disabled>Save SVG</button>
+						<button type="button" id="png" disabled>Save PNG</button>
+					</div>
+					<div class="row">
+						<button type="button" id="copy" disabled>Copy image</button>
+						<button type="button" id="share" hidden disabled>Share</button>
+					</div>
 
+				</div>
 				<div class="look">
 					<fieldset>
 						<legend>Shape</legend>

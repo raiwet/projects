@@ -32,7 +32,26 @@
 			.tool section > * + * { margin-top: 1rem; }
 
 			/* Log, History, Progress */
-			.views { display: grid; grid-template-columns: repeat(3, 1fr); }
+			.views { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; padding: 4px; border-radius: 999px; background: var(--pill-bg); }
+			.views span { min-height: 40px; padding: 0 1rem; border: 0; font-weight: 500; transition: background-color 0.15s, color 0.15s; }
+			.views label:hover input:not(:checked) + span { background: color-mix(in srgb, var(--brand) 12%, transparent); }
+			.views input:checked + span { background: var(--brand); color: var(--brand-ink); font-weight: 600; }
+			.views input:focus-visible + span { outline-offset: -3px; }
+
+			/* On a computer: as wide as the rest of the site, with a column beside the form */
+			@media (min-width: 960px) {
+				main.tool { max-width: calc(900px + 50px); }
+				.views { display: inline-grid; grid-template-columns: repeat(3, 8.5rem); }
+				.side-split:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); column-gap: 2.5rem; align-items: start; }
+				.side-split > * { grid-column: 1; }
+				.side-split > .side { grid-column: 2; grid-row: 1 / span 40; position: sticky; top: 1.5rem; margin-top: 0 !important; }
+				.side-split:not(:has(> .side:not([hidden]):not(:empty))) { max-width: 40rem; grid-template-columns: minmax(0, 1fr); }
+				.side-split > .side:empty { display: none; }  /* nothing beside it: keep the form a comfortable width */
+				dialog { width: min(48rem, calc(100% - 3rem)); }
+				.history-cols { columns: 2; column-gap: 2.5rem; }
+				.history-cols > * { break-inside: avoid; }
+			}
+			@media (max-width: 959px) { .desk-only { display: none !important; } }
 			.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; margin: 0.8rem 0 1.4rem; }
 			.bar .sync { flex: 1 1 12rem; margin: 0; font-size: 0.95rem; line-height: 1.4; }
 			/* Settings and Guide, under everything */
@@ -167,7 +186,7 @@
 			</div>
 
 			<!-- ── Log ─────────────────────────────── -->
-			<section id="view-log">
+			<section id="view-log" class="side-split">
 				<div class="editing" id="editing" hidden><span id="editing-text"></span></div>
 				<div><label for="date">Date</label><input id="date" type="date" style="max-width: 22rem"></div>
 				<div>
@@ -201,11 +220,17 @@
 					<button type="button" id="delete" hidden>Delete</button>
 				</div>
 				<p class="status" id="status" role="status"></p>
+				<div class="side lately desk-only" id="lately" hidden>
+					<h2>Lately</h2>
+					<div class="chart" id="side-chart"></div>
+					<dl class="stats" id="side-stats"></dl>
+					<div class="goal-box" id="side-goal"></div>
+				</div>
 			</section>
 
 			<!-- ── History ─────────────────────────── -->
 			<section id="view-history" hidden>
-				<div id="history"></div>
+				<div id="history" class="history-cols"></div>
 				<div class="row"><button type="button" id="more-history" hidden>Show more</button></div>
 			</section>
 
@@ -986,8 +1011,31 @@ const B = (function () {
 			));
 	}
 	document.querySelectorAll('[name=range]').forEach(r => r.addEventListener('change', renderProgress));
+
+	// Beside the form on a computer: the last month at a glance
+	function renderLately() {
+		const all = B.series(D.entries);
+		$('lately').hidden = !all.length;
+		if (!all.length) return;
+		const end = all[all.length - 1].date, from = B.addDays(end, -30);
+		const avg = B.averages(all), list = all.filter(e => e.date >= from), line = avg.filter(a => a.date >= from);
+		const goal = D.profile.goal ? B.round(shown(D.profile.goal), 1) : '';
+		$('side-chart').innerHTML = B.chart(list.map(e => ({ date: e.date, v: shown(e.kg) })), line.map(a => ({ date: a.date, v: shown(a.kg) })), goal, $('side-chart').clientWidth || 320, unit());  // only numbers and dates go in
+		const u = ` ${unit()}`, signed = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${B.fmt(Math.abs(v))}${u}`;
+		const last = all[all.length - 1], per = B.trend(all);
+		const stat = (t, v, s) => el('div', {}, el('dt', { textContent: t }), el('dd', { textContent: v }), el('span', { className: 'muted', textContent: s }));
+		$('side-stats').replaceChildren(
+			stat('Latest', B.fmt(shown(last.kg)) + u, niceDate(last.date)),
+			stat('Weekly trend', per === null ? 'Not enough yet' : signed(B.round(shown(per), 2)), per === null ? 'Needs a week or more' : 'per week'),
+		);
+		const g = B.goalStats(all, D.profile, today());
+		$('side-goal').replaceChildren(...(g ? [
+			el('p', { className: 'goal-head' }, el('b', { textContent: `Goal: ${B.fmt(shown(D.profile.goal))}${u}` }), el('span', { className: 'muted', textContent: g.reached ? ' · reached' : ` · ${B.fmt(Math.abs(shown(g.now) - shown(D.profile.goal)))}${u} to go` })),
+			el('div', { className: 'meter' }, el('span', { style: `width: ${Math.round(g.done * 100)}%` })),
+		] : []));
+	}
 	let resized;
-	addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { if (view() === 'progress') renderProgress(); }, 150); });
+	addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { if (view() === 'progress') renderProgress(); if (view() === 'log') renderLately(); }, 150); });
 
 	// ── A bubble above Settings until a Sheet is connected ──
 
@@ -1404,13 +1452,14 @@ const B = (function () {
 	// ── Starting up ──────────────────────────────
 
 	function renderAll() {
-		if (view() === 'log') { if (touched) live(); else loadDate(); }  // never wipe what you're typing
+		if (view() === 'log') { if (touched) live(); else loadDate(); renderLately(); }  // never wipe what you're typing
 		if (view() === 'history') renderHistory();
 		if (view() === 'progress') renderProgress();
 	}
 
 	$('date').value = today();
 	loadDate();
+	renderLately();
 	showSync();
 	sync();
 	addEventListener('online', sync);

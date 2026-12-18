@@ -139,6 +139,13 @@
 			.pw code { font-size: 0.9em; overflow-wrap: anywhere; }
 			.pw a { text-decoration: underline; text-decoration-color: var(--brand); text-underline-offset: 0.2em; }
 			.pw-credit { margin-top: 2.5rem !important; color: var(--text-muted); font-size: 0.9rem !important; }
+			/* On a computer: the password on the left, its options beside it */
+			@media (min-width: 960px) {
+				.pw { max-width: calc(900px + 50px); display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); column-gap: 3rem; align-items: start;
+					grid-template-areas: "logo logo" "title title" "result options" "info options" "actions options" "guide guide" "credit credit"; grid-template-rows: auto auto auto auto 1fr auto auto; }
+				.pw > .logo { grid-area: logo; } .pw > h1 { grid-area: title; } .pw > .pw-result { grid-area: result; } .pw > .pw-info { grid-area: info; }
+				.pw > .pw-actions { grid-area: actions; } .pw > .pw-options { grid-area: options; margin-top: 0; } .pw > .pw-guide { grid-area: guide; } .pw > .pw-credit { grid-area: credit; }
+			}
 		</style>
 	</head>
 	<body>

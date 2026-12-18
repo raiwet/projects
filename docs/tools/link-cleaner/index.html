@@ -29,6 +29,13 @@
 			:where(html) { --brand: #1463c7; }
 			@media (prefers-color-scheme: dark) { :where(html) { --brand: #6cabff; } }
 			#out { background: var(--pill-bg); border-color: transparent; }
+			/* On a computer: the link on the left, the clean one beside it */
+			@media (min-width: 960px) {
+				main.tool { max-width: calc(900px + 50px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 2.5rem; align-items: start;
+					grid-template-areas: "logo logo" "title title" "label result" "in result" "row result" "status result" "guide guide"; grid-template-rows: auto auto auto auto auto 1fr auto; }
+				main.tool > .logo { grid-area: logo; } main.tool > h1 { grid-area: title; } main.tool > label { grid-area: label; } main.tool > #in { grid-area: in; }
+				main.tool > .row { grid-area: row; } main.tool > #result { grid-area: result; margin-top: 0; } main.tool > .status { grid-area: status; } main.tool > .guide { grid-area: guide; }
+			}
 		</style>
 		<script src="../../assets/js/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
 	</head>
