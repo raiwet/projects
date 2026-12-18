@@ -29,7 +29,11 @@
 		<meta property="og:image:height" content="630">
 		<meta property="og:image:alt" content="Michael Raiwet logo">
 
+		<!-- Personal tools (journal, trackers) are hidden until you tap the heart in the footer -->
+		<script>try { if (localStorage.getItem('tools-personal') === 'shown') document.documentElement.classList.add('show-personal'); } catch (e) {}</script>
+
 		<style>
+			html:not(.show-personal) .tool.personal { display: none; }
 			.now h1 { margin-bottom: 2rem; }
 			.tool { position: relative; display: flex; align-items: flex-start; gap: 1.1rem; }
 			.tool img { flex: none; }
@@ -54,7 +58,7 @@
 					<p>Converts between LSD, latitude/longitude and UTM, with map links.</p>
 				</div>
 			</section>
-			<section class="tool">
+			<section class="tool personal">
 				<img src="journal/icon.svg" alt="" width="52" height="52">
 				<div>
 					<h2><a href="journal/">Journal</a></h2>
@@ -89,14 +93,14 @@
 					<p>Trims, changes case, sorts lists, and finds and replaces.</p>
 				</div>
 			</section>
-			<section class="tool">
+			<section class="tool personal">
 				<img src="weight-tracker/icon.svg" alt="" width="52" height="52">
 				<div>
 					<h2><a href="weight-tracker/">Weight tracker</a></h2>
 					<p>Tracks your weight, BMI and goal in your own Google Sheet.</p>
 				</div>
 			</section>
-			<section class="tool">
+			<section class="tool personal">
 				<img src="workout-tracker/icon.svg" alt="" width="52" height="52">
 				<div>
 					<h2><a href="workout-tracker/">Workout tracker</a></h2>
@@ -105,5 +109,14 @@
 			</section>
 		</main>
 		<footer class="container" id="site-footer"></footer>
+		<script>
+			// Tapping the heart shows or hides the personal tools, and remembers it on this device
+			document.getElementById('site-footer').addEventListener('click', e => {
+				const item = e.target.closest('.flex-item');
+				if (!item || !item.querySelector('.fa-heart')) return;
+				const shown = document.documentElement.classList.toggle('show-personal');
+				try { localStorage.setItem('tools-personal', shown ? 'shown' : 'hidden'); } catch (err) {}
+			});
+		</script>
 	</body>
 </html>

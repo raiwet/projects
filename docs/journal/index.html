@@ -89,7 +89,6 @@
 			@media (max-width: 560px) { .log-top { grid-template-columns: 1fr; } }
 			.list-item { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding: 0.35rem 0; border-top: 1px solid var(--pill-bg); }
 			.tool .list-item button { min-height: 34px; padding: 0.1rem 0.8rem; font-weight: 400; }
-			.tool h3 { margin: 0; font-size: 1.05rem; }
 			.label { display: block; margin: 0 0 0.4rem; font-size: 1rem; font-weight: 600; }
 			.drafted { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.6rem 0.6rem 0.6rem 1.1rem; border-radius: 22px; border: 2px dashed var(--brand); }
 			.tool .drafted button { flex: none; min-height: 38px; }
@@ -112,9 +111,22 @@
 			.rating-row { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem 1rem; }
 			.stars { display: flex; }
 			.tool .stars button { width: 46px; min-height: 46px; padding: 0; border: 0; border-radius: 12px; }
-			.stars svg { width: 34px; height: 34px; fill: none; stroke: var(--brand); stroke-width: 1.6; stroke-linejoin: round; }
-			.stars .on svg { fill: var(--brand); }
-			.star-text { color: var(--brand); letter-spacing: 0.05em; }
+			.stars svg { width: 34px; height: 34px; }
+			:is(.stars, .star-row) path { fill: none; stroke: var(--brand); stroke-width: 1.6; stroke-linejoin: round; }
+			:is(.stars .full, .star-row .full) .s-out, :is(.stars .half, .star-row .half) .s-half { fill: var(--brand); }
+			.stars path.s-half, .star-row path.s-half { stroke: none; }
+			.star-row { display: inline-flex; gap: 1px; vertical-align: middle; }
+			.star-row svg { width: 16px; height: 16px; }
+			.star-row path { stroke-width: 2.2; }
+			.reader-top .star-row svg { width: 22px; height: 22px; }
+
+			/* Importing */
+			.drop { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 1.5rem; background: color-mix(in srgb, var(--bg) 80%, transparent); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); pointer-events: none; }
+			.drop div { padding: 2.2rem 2rem; border: 3px dashed var(--brand); border-radius: 24px; background: var(--bg); font-size: 1.15rem; font-weight: 600; text-align: center; }
+			.example { overflow-x: auto; padding: 0.8rem 1rem; border-radius: 14px; background: var(--pill-bg); font-size: 0.85rem; line-height: 1.5; white-space: pre; }
+			.cols { margin: 0.4rem 0; }
+			.cols dt { font-weight: 600; }
+			.cols dd { margin: 0 0 0.5rem; }
 
 			/* On this day */
 			.memories { margin-top: 2rem !important; }
@@ -283,6 +295,18 @@
 				</div>
 			</dialog>
 
+			<div class="drop" id="drop" hidden><div>Drop a CSV to import it</div></div>
+
+			<!-- ── Importing ───────────────────────── -->
+			<dialog id="importer" aria-labelledby="import-title">
+				<div class="dialog-head"><h2 id="import-title">Import</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<p id="import-text" role="status"></p>
+					<p class="muted" id="import-more"></p>
+					<div class="row"><button type="button" class="main" id="import-go">Import</button><button type="button" id="import-skip" hidden>Keep mine</button><button type="button" id="import-cancel">Cancel</button></div>
+				</div>
+			</dialog>
+
 			<!-- ── Settings ────────────────────────── -->
 			<dialog id="settings" aria-labelledby="settings-title">
 				<div class="dialog-head"><h2 id="settings-title">Settings</h2><button type="button" data-close>Done</button></div>
@@ -294,8 +318,13 @@
 					<div class="row"><button type="button" class="main" id="connect">Connect</button><button type="button" id="disconnect">Disconnect</button></div>
 					<p class="muted" id="connect-status" role="status"></p>
 
+					<h3>Import</h3>
+					<p class="muted">Bring in entries from a CSV file, or drop one anywhere on the page. The Guide shows how to lay it out.</p>
+					<div class="row"><button type="button" id="import-pick">Choose a CSV</button></div>
+					<input type="file" id="import-file" accept=".csv,.tsv,.txt,text/csv" hidden>
+
 					<h3>Backup</h3>
-					<p class="muted">Everything on this device, as a spreadsheet file.</p>
+					<p class="muted">Everything on this device, as a spreadsheet file. It imports back as it is.</p>
 					<div class="row"><button type="button" id="export">Download CSV</button></div>
 				</div>
 			</dialog>
@@ -312,6 +341,9 @@
 					<p>One entry a day. Picking a day you've already written opens it to change. The title, emoji and rating are all optional.</p>
 					<p>What you type is kept as a draft on this device as you go, so closing the page or switching days won't lose it. It goes to your Sheet when you tap Save.</p>
 
+					<h3>Stars</h3>
+					<p>Tap a star once for a full star, again for a half star, and a third time to clear the rating.</p>
+
 					<h3>Emoji</h3>
 					<p>Your last five emojis are ready to tap. For another, tap the dashed pill and type one: on a phone, switch to the emoji keyboard; on Windows, press <b>Win + .</b>; on a Mac, press <b>Ctrl + Cmd + Space</b>. It takes one emoji only. Tap a picked emoji again to unpick it.</p>
 
@@ -319,6 +351,24 @@
 					<p><b>On this day</b>, under Write, shows what you wrote on this date in past years, and on this day of the month over the past year.</p>
 					<p><b>History</b> lets you search, filter by emoji or rating, and jump to any month. <b>Random</b> opens an entry at random. Tap <b>Another</b> to keep going.</p>
 					<p><b>Progress</b> shows the days you've written, your streaks, your ratings over time and your most used emojis. A streak still counts today until the day is over.</p>
+
+					<h3>Importing from a CSV</h3>
+					<p>In Settings, tap <b>Choose a CSV</b>, or drop the file anywhere on the page. You'll see how many entries it found before anything changes.</p>
+					<p>The first row has to be column names. Their order doesn't matter, capitals don't matter, and any other columns are ignored.</p>
+					<dl class="cols">
+						<dt>Date (needed)</dt><dd>Year, month, day, like 2025-03-14. 2025/3/14 works too.</dd>
+						<dt>Entry (needed)</dt><dd>What you wrote. Line breaks are fine inside quotes.</dd>
+						<dt>Title</dt><dd>Optional.</dd>
+						<dt>Emoji</dt><dd>Optional. One emoji; anything else is left off.</dd>
+						<dt>Rating</dt><dd>Optional. A number from 0 to 5, in halves like 3.5, or stars like ★★★½.</dd>
+					</dl>
+					<p>For example:</p>
+					<pre class="example">Date,Title,Entry,Emoji,Rating
+2025-03-14,First snow,"The dog ran in circles, then lay down in it.",❄️,4.5
+2025-03-15,,Coffee with Dad. He finally told the fishing story.,☕,4</pre>
+					<p>Put quotes around an entry that has commas or line breaks in it. Spreadsheet apps do this for you: in Google Sheets choose <b>File → Download → CSV</b>, and in Excel save as <b>CSV UTF-8</b> so emojis come through. Semicolon and tab separated files work too.</p>
+					<p>It's one entry a day, so if a day is in the file twice, the last one is used. If the file has days you've already written, you choose whether to replace them or keep what you have. Rows without a date or an entry, or dated in the future, are skipped, and you'll be told how many.</p>
+					<p>Other names work for columns too: Day for Date; Text, Journal, Body or Notes for Entry; Stars for Rating.</p>
 
 					<h3>Saving</h3>
 					<p>Entries save on this device right away, even offline, and go to your Google Sheet when you're online, in a tab called "Journal".</p>
@@ -369,6 +419,16 @@ const J = (function () {
 		return EMOJI.test(s) ? { emoji: s } : { error: 'That isn\u2019t an emoji.' };
 	}
 
+	// Ratings go up in half stars, from ½ to 5. Also reads ★★★½ written out.
+	function toRating(v) {
+		const s = String(v === null || v === undefined ? '' : v).trim();
+		if (!s) return 0;
+		let n = /^[★☆½\s]+$/.test(s) ? (s.match(/★/g) || []).length + (s.includes('½') ? 0.5 : 0) : Number(s.replace(',', '.'));
+		if (!Number.isFinite(n)) return null;
+		n = Math.round(n * 2) / 2;
+		return n >= 0 && n <= 5 ? n : null;
+	}
+
 	// ── To and from the Sheet ────────────────────
 
 	const row = e => [e.id, e.date, e.emoji, e.rating || '', e.title, e.text, words(e.text), e.logged, e.updated];
@@ -382,9 +442,8 @@ const J = (function () {
 		for (const r of table.rows) {
 			const id = get(r, 'Entry ID').trim(), date = get(r, 'Date').slice(0, 10);
 			if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
-			const rating = Math.round(Number(get(r, 'Rating')));
 			entries[id] = {
-				id, date, emoji: checkEmoji(get(r, 'Emoji')).emoji || '', rating: rating >= 1 && rating <= 5 ? rating : 0,
+				id, date, emoji: checkEmoji(get(r, 'Emoji')).emoji || '', rating: toRating(get(r, 'Rating')) || 0,
 				title: get(r, 'Title'), text: get(r, 'Entry'), logged: get(r, 'Logged'), updated: get(r, 'Updated'),
 			};
 		}
@@ -443,7 +502,7 @@ const J = (function () {
 				const d = addDays(start, w * 7 + r);
 				if (d > end) continue;
 				const e = byDate[d];
-				const cls = e ? `on r${e.rating || 0}` : 'off';
+				const cls = e ? `on r${Math.ceil(e.rating || 0)}` : 'off';
 				out += `<rect class="${cls}" x="${left + w * size}" y="${18 + r * size}" width="${cell}" height="${cell}" rx="${Math.min(4, cell / 3)}"><title>${d}${e ? (e.rating ? ` · ${e.rating} of 5` : ' · written') : ''}</title></rect>`;
 			}
 			const first = addDays(start, w * 7), month = first.slice(0, 7);
@@ -475,7 +534,74 @@ const J = (function () {
 		return `<svg width="${width}" height="${height}" role="img" aria-label="Ratings chart">${grid}${dots}${line}${dates}</svg>`;
 	}
 
-	return { TABLE, COLUMNS, day, addDays, words, checkEmoji, row, fromTable, newest, recentEmojis, streaks, memories, calendar, chart };
+	// ── Importing a CSV ──────────────────────────
+
+	// Rows of cells, allowing for quotes, commas and line breaks inside quotes
+	function parseCSV(text) {
+		text = text.replace(/^\ufeff/, '');
+		const first = text.split(/\r?\n/, 1)[0];
+		const count = ch => first.split(ch).length;
+		const sep = [',', ';', '\t'].reduce((a, b) => count(b) > count(a) ? b : a);
+		const rows = [];
+		let row = [], cell = '', quoted = false;
+		for (let i = 0; i < text.length; i++) {
+			const c = text[i];
+			if (quoted) {
+				if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+				else if (c === '"') quoted = false;
+				else cell += c;
+			} else if (c === '"' && cell === '') quoted = true;
+			else if (c === sep) { row.push(cell); cell = ''; }
+			else if (c === '\n' || c === '\r') {
+				if (c === '\r' && text[i + 1] === '\n') i++;
+				row.push(cell); rows.push(row); row = []; cell = '';
+			} else cell += c;
+		}
+		if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+		return rows.filter(r => r.some(c => c.trim() !== ''));
+	}
+
+	const NAMES = {
+		date: ['date', 'day'],
+		text: ['entry', 'text', 'journal', 'body', 'content', 'note', 'notes'],
+		title: ['title', 'headline', 'subject'],
+		emoji: ['emoji', 'mood'],
+		rating: ['rating', 'stars', 'score'],
+	};
+	function toDate(v) {
+		const m = String(v).trim().match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:$|[T\s])/);
+		if (!m) return '';
+		const d = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+		return new Date(d + 'T12:00').toISOString().slice(0, 10) === d ? d : '';  // a real day, not Feb 30
+	}
+
+	// What's in a file, ready to import, with what had to be skipped or left off
+	function readCSV(text, today) {
+		const rows = parseCSV(text);
+		if (!rows.length) return { error: 'That file is empty.' };
+		const head = rows[0].map(h => h.trim().toLowerCase()), at = {};
+		for (const k in NAMES) {  // the first name in each list wins, so Entry beats Notes
+			const name = NAMES[k].find(n => head.includes(n));
+			at[k] = name ? head.indexOf(name) : -1;
+		}
+		if (at.date < 0 || at.text < 0) return { error: 'The first row needs column names, with at least Date and Entry. The Guide shows how.' };
+		const got = {}, notes = { noDate: 0, future: 0, empty: 0, emoji: 0, rating: 0, repeats: 0 };
+		for (const r of rows.slice(1)) {
+			const cell = k => at[k] < 0 ? '' : (r[at[k]] || '').trim();
+			const date = toDate(cell('date')), text = cell('text');
+			if (!date) { notes.noDate++; continue; }
+			if (date > today) { notes.future++; continue; }
+			if (!text) { notes.empty++; continue; }
+			const e = checkEmoji(cell('emoji')), rating = toRating(cell('rating'));
+			if (e.error) notes.emoji++;
+			if (rating === null) notes.rating++;
+			if (got[date]) notes.repeats++;
+			got[date] = { date, text, title: cell('title'), emoji: e.emoji || '', rating: rating || 0 };
+		}
+		return { entries: Object.values(got).sort((a, b) => a.date.localeCompare(b.date)), notes };
+	}
+
+	return { TABLE, COLUMNS, day, addDays, words, checkEmoji, toRating, row, fromTable, newest, recentEmojis, streaks, memories, calendar, chart, readCSV };
 })();
 		</script>
 
@@ -489,8 +615,17 @@ const J = (function () {
 	const uuid = () => crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 	const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 	const fit = box => { box.style.height = 'auto'; box.style.height = box.scrollHeight + 4 + 'px'; };
-	const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>';
-	const starText = n => n ? '★'.repeat(n) + '☆'.repeat(5 - n) : '';
+	// A star outline, with a left half that fills in for half stars
+	const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="s-half" d="M12 2.8L9.2 8.6 2.9 9.5l4.6 4.4-1.1 6.3L12 17.2z"/><path class="s-out" d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>';
+	const starClass = (n, r) => n <= r ? 'full' : n - 0.5 === r ? 'half' : '';
+	const ratingWords = r => `${String(r).replace('.5', '½')} of 5`;
+	function starRow(r) {
+		const s = el('span', { className: 'star-row' });
+		s.innerHTML = [1, 2, 3, 4, 5].map(n => STAR.replace('<svg ', `<svg class="${starClass(n, r)}" `)).join('');
+		s.setAttribute('role', 'img');
+		s.setAttribute('aria-label', ratingWords(r));
+		return s;
+	}
 
 	// ── What's kept on this device ───────────────
 
@@ -501,10 +636,10 @@ const J = (function () {
 	try { C = Object.assign(C, JSON.parse(localStorage.getItem(SHEET))); } catch (e) {}
 	const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(D)); return true; } catch (e) { say('This device is out of room, so this wasn\u2019t saved.'); return false; } };
 	const keepSheet = () => { try { localStorage.setItem(SHEET, JSON.stringify(C)); } catch (e) {} };
-	function queue(op) {
+	function queue(op, later) {
 		D.queue = D.queue.filter(o => o.id !== op.id);
 		D.queue.push(op);
-		keep();
+		if (!later) keep();
 	}
 
 	// ── Syncing with the Sheet ───────────────────
@@ -524,7 +659,10 @@ const J = (function () {
 		showSync();
 		const sent = D.queue.slice();
 		try {
-			const answer = await fetch(C.url, { method: 'POST', body: JSON.stringify({ key: C.key, ops: sent.map(toSheet).filter(Boolean), pull: [J.TABLE] }) }).then(r => r.json());
+			// Every save goes in one batch, so a big import is one quick request
+			const ops = sent.map(toSheet).filter(Boolean), saves = ops.filter(o => o.action === 'save');
+			const batch = saves.length ? [Object.assign({}, saves[0], { rows: saves.flatMap(o => o.rows) })] : [];
+			const answer = await fetch(C.url, { method: 'POST', body: JSON.stringify({ key: C.key, ops: batch.concat(ops.filter(o => o.action !== 'save')), pull: [J.TABLE] }) }).then(r => r.json());
 			if (!answer.ok) throw new Error(answer.error === 'key' ? 'key' : 'sheet: ' + answer.error);
 			D.queue = D.queue.filter(op => !sent.includes(op));
 			const fresh = J.fromTable(answer.tables[J.TABLE]);
@@ -677,21 +815,21 @@ const J = (function () {
 		changed();
 	});
 
-	// Stars: tap the same one again to clear it
+	// Stars: tap once for a full star, again for a half, and a third time to clear
 	function renderStars() {
 		$('stars').querySelectorAll('button').forEach(b => {
 			const n = Number(b.dataset.n);
-			b.classList.toggle('on', n <= rating);
-			b.setAttribute('aria-checked', n === rating ? 'true' : 'false');
+			b.className = starClass(n, rating);
+			b.setAttribute('aria-checked', n === Math.ceil(rating) ? 'true' : 'false');
 		});
-		$('rating-text').textContent = rating ? `${rating} of 5` : 'Not rated';
+		$('rating-text').textContent = rating ? ratingWords(rating) : 'Not rated';
 	}
 	$('stars').innerHTML = [1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" data-n="${n}" aria-label="${n} star${n > 1 ? 's' : ''}">${STAR}</button>`).join('');
 	$('stars').addEventListener('click', e => {
 		const b = e.target.closest('button');
 		if (!b) return;
 		const n = Number(b.dataset.n);
-		rating = rating === n ? 0 : n;
+		rating = rating === n ? n - 0.5 : rating === n - 0.5 ? 0 : n;
 		renderStars();
 		changed();
 	});
@@ -728,7 +866,7 @@ const J = (function () {
 		$('memory-list').replaceChildren(...list.map(({ e, label }) => {
 			const b = el('button', { type: 'button', className: 'memory' },
 				el('span', { className: 'muted', textContent: `${label} · ${niceDate(e.date, true)}` }),
-				el('b', { textContent: [e.emoji, e.title].filter(Boolean).join(' ') || starText(e.rating) }),
+				...(e.emoji || e.title ? [el('b', { textContent: [e.emoji, e.title].filter(Boolean).join(' ') })] : e.rating ? [starRow(e.rating)] : []),
 				el('span', { className: 'clip', textContent: e.text }));
 			b.addEventListener('click', () => read(e));
 			return b;
@@ -742,7 +880,7 @@ const J = (function () {
 		randomMode = !!random;
 		$('reader-title').textContent = niceDate(e.date, true);
 		$('reader-body').replaceChildren(
-			...(e.emoji || e.rating ? [el('p', { className: 'reader-top' }, ...(e.emoji ? [el('span', { className: 'big-emoji', textContent: e.emoji })] : []), ...(e.rating ? [el('span', { className: 'star-text', textContent: starText(e.rating) })] : []))] : []),
+			...(e.emoji || e.rating ? [el('p', { className: 'reader-top' }, ...(e.emoji ? [el('span', { className: 'big-emoji', textContent: e.emoji })] : []), ...(e.rating ? [starRow(e.rating)] : []))] : []),
 			...(e.title ? [el('h3', { className: 'reader-heading', textContent: e.title })] : []),
 			el('p', { className: 'reader-text', textContent: e.text }),
 			el('p', { className: 'muted', textContent: fullDate(e.date) }));
@@ -810,7 +948,7 @@ const J = (function () {
 					el('div', {},
 						el('span', { className: 'muted', textContent: niceDate(e.date, true) }),
 						...(e.emoji ? [el('span', { className: 'jentry-emoji', textContent: e.emoji })] : []),
-						...(e.rating ? [el('span', { className: 'star-text', textContent: starText(e.rating) })] : [])),
+						...(e.rating ? [starRow(e.rating)] : [])),
 					button),
 				...(e.title ? [el('b', { className: 'jentry-title', textContent: e.title })] : []),
 				el('p', { textContent: e.text })));
@@ -935,6 +1073,103 @@ const J = (function () {
 		const link = el('a', { href: URL.createObjectURL(new Blob(['\ufeff' + lines.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' })), download: `journal-${today()}.csv` });
 		link.click();
 		setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+	});
+
+	// ── Importing ────────────────────────────────
+	// Pick a CSV in Settings, or drop one anywhere on the page.
+
+	let pending = null;
+	function importFile(file) {
+		if (!file) return;
+		if (!/\.(csv|txt|tsv)$/i.test(file.name) && !/csv|text/.test(file.type)) return showImport('That isn\u2019t a CSV file.');
+		if (file.size > 20e6) return showImport('That file is too big to import.');
+		const reader = new FileReader();
+		reader.onload = () => {
+			const got = J.readCSV(String(reader.result), today());
+			if (got.error) return showImport(got.error);
+			if (!got.entries.length) return showImport('Nothing to import. ' + skipped(got.notes));
+			const overlap = got.entries.filter(e => onDate(e.date)).length;
+			pending = got;
+			const n = got.entries.length, them = n === 1 ? '1 entry' : `${n.toLocaleString('en-CA')} entries`;
+			const span = n > 1 ? `, from ${niceDate(got.entries[0].date)} to ${niceDate(got.entries[n - 1].date)}` : '';
+			showImport(`Found ${them} in ${file.name}${span}.` + (overlap ? ` ${overlap === 1 ? '1 is for a day' : `${overlap.toLocaleString('en-CA')} are for days`} you've already written.` : ''), skipped(got.notes), overlap);
+		};
+		reader.onerror = () => showImport('Couldn\u2019t read that file.');
+		reader.readAsText(file);
+	}
+
+	function skipped(n) {
+		const bits = [];
+		if (n.noDate) bits.push(`${n.noDate} without a date I could read`);
+		if (n.empty) bits.push(`${n.empty} with no entry`);
+		if (n.future) bits.push(`${n.future} dated in the future`);
+		const out = [];
+		if (bits.length) out.push(`Skipping ${bits.join(', ')}.`);
+		if (n.repeats) out.push(`${n.repeats} ${n.repeats === 1 ? 'day was' : 'days were'} in the file more than once, so the last one is used.`);
+		if (n.emoji) out.push(`${n.emoji} ${n.emoji === 1 ? 'emoji wasn\u2019t' : 'emojis weren\u2019t'} one emoji, so ${n.emoji === 1 ? 'it\u2019s' : 'they\u2019re'} left off.`);
+		if (n.rating) out.push(`${n.rating} ${n.rating === 1 ? 'rating wasn\u2019t' : 'ratings weren\u2019t'} 0 to 5, so ${n.rating === 1 ? 'it\u2019s' : 'they\u2019re'} left off.`);
+		return out.join(' ');
+	}
+
+	// overlap: undefined for a message only, 0 to just import, more to ask what to do with days you've written
+	function showImport(text, more, overlap) {
+		$('import-text').textContent = text;
+		$('import-more').textContent = more || '';
+		$('import-go').hidden = overlap === undefined;
+		$('import-go').textContent = overlap ? 'Replace' : 'Import';
+		$('import-skip').hidden = !overlap;
+		$('import-cancel').textContent = overlap === undefined ? 'Done' : 'Cancel';
+		if (overlap === undefined) pending = null;
+		if (!$('importer').open) $('importer').showModal();
+	}
+
+	function runImport(replace) {
+		if (!pending) return;
+		const now = new Date().toISOString();
+		let added = 0, replaced = 0, kept = 0;
+		for (const e of pending.entries) {
+			const old = onDate(e.date);
+			if (old && !replace) { kept++; continue; }
+			const entry = Object.assign({ id: old ? old.id : uuid(), logged: old ? old.logged : now, updated: now }, e);
+			D.entries[entry.id] = entry;
+			queue({ type: 'save', id: entry.id }, true);
+			old ? replaced++ : added++;
+		}
+		pending = null;
+		keep();
+		const bits = [`Imported ${(added + replaced).toLocaleString('en-CA')} ${added + replaced === 1 ? 'entry' : 'entries'}.`];
+		if (replaced) bits.push(`${replaced.toLocaleString('en-CA')} replaced what you'd written.`);
+		if (kept) bits.push(`Kept what you'd already written for ${kept.toLocaleString('en-CA')} ${kept === 1 ? 'day' : 'days'}.`);
+		showImport(bits.join(' '), connected() ? 'They\u2019re going to your Sheet now.' : 'They\u2019re on this device. Connect a Sheet in Settings to save them there too.');
+		touched = false;
+		renderAll();
+		sync();
+	}
+	$('import-go').addEventListener('click', () => runImport(true));
+	$('import-skip').addEventListener('click', () => runImport(false));
+	$('import-cancel').addEventListener('click', () => { pending = null; $('importer').close(); });
+	$('import-pick').addEventListener('click', () => $('import-file').click());
+	$('import-file').addEventListener('change', () => { importFile($('import-file').files[0]); $('import-file').value = ''; });
+
+	// Dropping a file anywhere on the page
+	let drags = 0;
+	const hasFile = e => [...(e.dataTransfer && e.dataTransfer.types || [])].includes('Files');
+	addEventListener('dragenter', e => {
+		if (!hasFile(e)) return;
+		e.preventDefault();
+		drags++;
+		document.querySelectorAll('dialog[open]').forEach(d => d.close());  // pop-ups would cover the drop area
+		$('drop').hidden = false;
+	});
+	addEventListener('dragover', e => { if (hasFile(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+	addEventListener('dragleave', e => { if (!hasFile(e)) return; if (--drags <= 0) { drags = 0; $('drop').hidden = true; } });
+	addEventListener('drop', e => {
+		if (!hasFile(e)) return;
+		e.preventDefault();
+		drags = 0;
+		$('drop').hidden = true;
+		$('settings').close();
+		importFile(e.dataTransfer.files[0]);
 	});
 
 	// ── Starting up ──────────────────────────────

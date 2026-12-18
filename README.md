@@ -23,6 +23,13 @@ main, folder: /docs). This README isn't on the website.
 2. Add it to the list in `docs/index.html` by copying a `<section>`.
 3. Add it to the table above.
 
+## Personal tools
+
+The journal and both trackers are marked `class="tool personal"` on the Tools
+page, so they're hidden until you tap the heart in the footer. Tapping it again
+hides them. The choice is kept on each device (localStorage `tools-personal`).
+Their pages also have `noindex`, so search engines leave them out.
+
 ## Google Sheet
 
 The workout and weight trackers save to one Google Sheet through
