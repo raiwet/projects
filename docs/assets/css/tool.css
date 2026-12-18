@@ -136,3 +136,7 @@ html body { padding-bottom: 0; }  /* the site leaves room for its footer, which 
 .guide dt { font-weight: 600; }
 .guide dd { margin: 0 0 0.6rem; }
 .guide code { font-size: 0.95em; overflow-wrap: anywhere; }
+
+/* iPhone Safari draws date boxes at its own width; make them fill the row like the other boxes */
+.tool input[type="date"] { -webkit-appearance: none; appearance: none; display: block; min-width: 100%; text-align: left; }
+.tool input[type="date"]::-webkit-date-and-time-value { text-align: left; }
