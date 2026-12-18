@@ -8,6 +8,7 @@ main, folder: /docs). This README isn't on the website.
 | Tool | Folder |
 |---|---|
 | [Coordinate converter](https://raiwet.ca/tools/coordinate-converter/) | `docs/coordinate-converter/` |
+| [Health](https://raiwet.ca/tools/health/) | `docs/health/`, a page listing the two trackers |
 | [Journal](https://raiwet.ca/tools/journal/) | `docs/journal/` |
 | [Link cleaner](https://raiwet.ca/tools/link-cleaner/) | `docs/link-cleaner/` |
 | [Password generator](https://raiwet.ca/tools/password-generator/) | `docs/password-generator/` |
@@ -25,8 +26,8 @@ main, folder: /docs). This README isn't on the website.
 
 ## Personal tools
 
-The journal and both trackers are marked `class="tool personal"` on the Tools
-page, so they're hidden until you tap the heart in the footer. Tapping it again
+The journal and Health (`docs/health/`, a page listing both trackers) are marked
+`class="tool personal"` on the Tools page, so they're hidden until you tap the heart in the footer. Tapping it again
 hides them. The choice is kept on each device (localStorage `tools-personal`).
 Their pages also have `noindex`, so search engines leave them out.
 
