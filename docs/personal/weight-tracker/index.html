@@ -48,6 +48,10 @@
 				.side-split:not(:has(> .side:not([hidden]):not(:empty))) { max-width: 40rem; grid-template-columns: minmax(0, 1fr); }
 				.side-split > .side:empty { display: none; }  /* nothing beside it: keep the form a comfortable width */
 				dialog { width: min(48rem, calc(100% - 3rem)); }
+				dialog.two-col { width: min(62rem, calc(100% - 3rem)); }  /* Settings and Guide: two columns, each topic kept whole */
+				dialog.two-col .dialog-body { columns: 2; column-gap: 2.5rem; }
+				dialog.two-col .part { break-inside: avoid; margin: 0 0 1.6rem; }
+				dialog.two-col .part > h3:first-child { margin-top: 0; }
 				.history-cols { columns: 2; column-gap: 2.5rem; }
 				.history-cols > * { break-inside: avoid; }
 			}
@@ -121,7 +125,7 @@
 			.dialog-head h2 { margin: 0 !important; }
 			.tool .dialog-head button { min-height: 38px; }
 			.dialog-body { padding: 1.2rem 1.2rem 1.6rem; }
-			.dialog-body > * + * { margin-top: 1rem; }
+			.dialog-body > * + *, .part > * + * { margin-top: 1rem; }
 			.dialog-body h3 { margin: 1.6rem 0 0.4rem; font-size: 1.05rem; }
 			.dialog-body p, .dialog-body ol, .dialog-body ul { margin-top: 0.4rem; margin-bottom: 0.4rem; }
 			.dialog-body ol, .dialog-body ul { padding-left: 1.4rem; }
@@ -270,9 +274,10 @@
 			</dialog>
 
 			<!-- ── Settings ────────────────────────── -->
-			<dialog id="settings" aria-labelledby="settings-title">
+			<dialog id="settings" class="two-col" aria-labelledby="settings-title">
 				<div class="dialog-head"><h2 id="settings-title">Settings</h2><button type="button" data-close>Done</button></div>
 				<div class="dialog-body">
+					<section class="part">
 					<h3 style="margin-top: 0">Google Sheet</h3>
 					<p class="muted">Your weight tracker's own Sheet, apart from the workout tracker's. The <button type="button" class="link" data-open-guide>Guide</button> shows how to set it up.</p>
 					<p class="sheet-state" id="sheet-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="sheet-state-text"></span></p>
@@ -281,13 +286,15 @@
 					<div class="row"><button type="button" class="main" id="connect">Save</button><button type="button" id="edit-sheet">Edit</button></div>
 					<div class="row" id="disconnect-row"><button type="button" class="quiet" id="disconnect" hidden>Disconnect this device</button></div>
 					<p class="muted" id="connect-status" role="status"></p>
-
+					</section>
+					<section class="part">
 					<h3>Weight unit</h3>
 					<div class="choices">
 						<label><input type="radio" name="unit" value="kg"><span>kg</span></label>
 						<label><input type="radio" name="unit" value="lb"><span>lb</span></label>
 					</div>
-
+					</section>
+					<section class="part">
 					<h3>Height, for BMI</h3>
 					<div class="choices">
 						<label><input type="radio" name="height-unit" value="cm"><span>cm</span></label>
@@ -300,7 +307,8 @@
 					</div>
 					<div class="row"><button type="button" class="main" id="save-height">Save height</button><button type="button" id="edit-height">Edit</button></div>
 					<p class="muted" id="height-status" role="status"></p>
-
+					</section>
+					<section class="part">
 					<h3>Goal</h3>
 					<div class="pair">
 						<div><label for="goal">Goal weight (<span id="goal-unit">kg</span>)</label><input id="goal" type="text" inputmode="decimal" autocomplete="off"></div>
@@ -309,43 +317,53 @@
 					<div class="row"><button type="button" class="main" id="save-goal">Save goal</button><button type="button" id="edit-goal">Edit</button></div>
 					<div class="row" id="clear-goal-row"><button type="button" class="quiet" id="clear-goal" hidden>Clear goal</button></div>
 					<p class="muted" id="goal-status" role="status"></p>
-
+					</section>
+					<section class="part">
 					<h3>Import</h3>
 					<p class="muted">Bring in weigh-ins from a CSV, or from an Apple Health or Google Health export. You can also drop the file anywhere on the page. The <button type="button" class="link" data-open-guide="guide-import">Guide</button> shows how.</p>
 					<div class="row"><button type="button" id="import-pick">Choose a file</button></div>
 					<input type="file" id="import-file" accept=".csv,.tsv,.txt,.zip,.xml,.json,text/csv,application/zip" hidden>
-
+					</section>
+					<section class="part">
 					<h3>Backup</h3>
 					<p class="muted">Everything on this device, as a spreadsheet file. It imports back as it is.</p>
 					<div class="row"><button type="button" id="export">Download CSV</button></div>
+					</section>
 				</div>
 			</dialog>
 
 			<!-- ── Guide ───────────────────────────── -->
-			<dialog id="guide" aria-labelledby="guide-title">
+			<dialog id="guide" class="two-col" aria-labelledby="guide-title">
 				<div class="dialog-head"><h2 id="guide-title">Guide</h2><button type="button" data-close>Done</button></div>
 				<div class="dialog-body">
+					<section class="part">
 					<h3 style="margin-top: 0">Weighing in</h3>
 					<p>Your last weight is filled in, so most days you just tap − or + and Save. Picking a day you've already logged opens it to change.</p>
 					<p>For numbers you can compare, weigh yourself at the same time each day, like first thing in the morning.</p>
 					<p>Pick kg or lb in Settings. Switching converts everything, past weigh-ins included. Your Sheet also gets every weight in kg.</p>
-
+					</section>
+					<section class="part">
 					<h3>The 7-day average</h3>
 					<p>Weight goes up and down a kilo or two from day to day with water and food. The line on the chart averages each day with the six before it, so it shows where you're really heading. Goal stats use it too.</p>
 					<p><b>Weekly trend</b> is how fast that's changing, from your last four weeks of weigh-ins.</p>
-
+					</section>
+					<section class="part">
 					<h3>BMI</h3>
 					<p>Worked out from your weight and the height in Settings. It's a rough guide: 18.5 to 24.9 is the usual healthy range, but it doesn't account for muscle, so very fit people often score high.</p>
-
+					</section>
+					<section class="part">
 					<h3>Goal</h3>
 					<p>Set a goal weight, and a date if you like, in Settings. Progress then shows how far you've come since you set it, when you'd get there at your current rate, and what it would take to make your date.</p>
-
+					</section>
+					<section class="part">
 					<h3>Saving</h3>
 					<p>Weigh-ins save on this device right away, even offline, and go to your Google Sheet when you're online. They go in a tab called "Body weight", and your height, goal and units in "Weight settings", so every device you connect gets them.</p>
-
+					</section>
+					<section class="part">
 					<h3 id="guide-import">Importing weigh-ins</h3>
 					<p>In Settings, tap <b>Choose a file</b>, or drop the file anywhere on the page. It reads a CSV, an Apple Health export or a Google Health export. You'll see how many weigh-ins it found before anything changes, and the file is read on your device; it isn't uploaded anywhere.</p>
-
+					</section>
+					<section class="part">
 					<h3 id="guide-apple">From Apple Health</h3>
 					<ol>
 						<li>Open the <b>Health</b> app on your iPhone.</li>
@@ -355,7 +373,8 @@
 						<li>Here, in Settings, tap <b>Choose a file</b> and pick export.zip.</li>
 					</ol>
 					<p>It brings in your weight, plus body fat and waist where you have them, one weigh-in a day (the last one that day). Apple exports everything in one file, which can be very large, so reading it can take a minute.</p>
-
+					</section>
+					<section class="part">
 					<h3 id="guide-google">From Google Health</h3>
 					<ol>
 						<li>In the <b>Google Health</b> app, tap your picture, then <b>Settings → Manage data and privacy → Export your data</b>. On a computer, go to <a href="https://takeout.google.com" target="_blank" rel="noopener">takeout.google.com</a> instead.</li>
@@ -365,7 +384,8 @@
 						<li>Here, in Settings, tap <b>Choose a file</b> and pick the zip.</li>
 					</ol>
 					<p>It finds the weight files inside and brings in your weight and body fat. If the file doesn't say whether weights are kg or lb, it works it out from the BMI in the file and your height, or uses your unit from Settings. If Google splits a big export into several zips, try each one. An old Fitbit export works the same way.</p>
-
+					</section>
+					<section class="part">
 					<h3 id="guide-csv">From a CSV</h3>
 					<p>The first row has to be column names. Their order doesn't matter, capitals don't matter, and any other columns are ignored.</p>
 					<dl class="cols">
@@ -382,7 +402,8 @@
 2025-03-15,190.2,lb,,</pre>
 					<p>Put quotes around notes with commas in them. Spreadsheet apps do this for you: in Google Sheets choose <b>File → Download → CSV</b>, and in Excel save as <b>CSV UTF-8</b>. Semicolon and tab separated files work too, and a CSV downloaded from Settings imports straight back.</p>
 					<p>It's one weigh-in a day, so if a day is in the file twice, the last one is used. If the file has days you've already logged, you choose whether to replace them or keep what you have. Rows without a date or a weight that makes sense, or dated in the future, are skipped, and you'll be told how many.</p>
-
+					</section>
+					<section class="part">
 					<h3 id="guide-setup">Setting up your Google Sheet</h3>
 					<p>Use a new Sheet for your weight, apart from the workout tracker's. The script is the same one.</p>
 					<ol>
@@ -393,9 +414,11 @@
 						<li>Choose <b>Deploy → New deployment → Web app</b>, with <b>Execute as</b> Me and <b>Who has access</b> Anyone. Copy the address.</li>
 						<li>Paste the address and key into Settings and tap Save. Do this once on each device.</li>
 					</ol>
-
+					</section>
+					<section class="part">
 					<h3>Privacy</h3>
 					<p>Your weigh-ins go only to your own Google Sheet, and are kept on this device so it works offline.</p>
+					</section>
 				</div>
 			</dialog>
 		</main>

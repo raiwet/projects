@@ -48,6 +48,10 @@
 				.side-split:not(:has(> .side:not([hidden]):not(:empty))) { max-width: 40rem; grid-template-columns: minmax(0, 1fr); }
 				.side-split > .side:empty { display: none; }  /* nothing beside it: keep the form a comfortable width */
 				dialog { width: min(48rem, calc(100% - 3rem)); }
+				dialog.two-col { width: min(62rem, calc(100% - 3rem)); }  /* Settings and Guide: two columns, each topic kept whole */
+				dialog.two-col .dialog-body { columns: 2; column-gap: 2.5rem; }
+				dialog.two-col .part { break-inside: avoid; margin: 0 0 1.6rem; }
+				dialog.two-col .part > h3:first-child { margin-top: 0; }
 				.history-cols { columns: 2; column-gap: 2.5rem; }
 				.history-cols > * { break-inside: avoid; }
 			}
@@ -121,7 +125,7 @@
 			.dialog-head h2 { margin: 0 !important; }
 			.tool .dialog-head button { min-height: 38px; }
 			.dialog-body { padding: 1.2rem 1.2rem 1.6rem; }
-			.dialog-body > * + * { margin-top: 1rem; }
+			.dialog-body > * + *, .part > * + * { margin-top: 1rem; }
 			.dialog-body h3 { margin: 1.6rem 0 0.4rem; font-size: 1.05rem; }
 			.dialog-body p, .dialog-body ol, .dialog-body ul { margin-top: 0.4rem; margin-bottom: 0.4rem; }
 			.dialog-body ol, .dialog-body ul { padding-left: 1.4rem; }
@@ -400,9 +404,10 @@
 			</dialog>
 
 			<!-- ── Settings ────────────────────────── -->
-			<dialog id="settings" aria-labelledby="settings-title">
+			<dialog id="settings" class="two-col" aria-labelledby="settings-title">
 				<div class="dialog-head"><h2 id="settings-title">Settings</h2><button type="button" data-close>Done</button></div>
 				<div class="dialog-body">
+					<section class="part">
 					<h3 style="margin-top: 0">Google Sheet</h3>
 					<p class="muted">Your journal's own Sheet, apart from the trackers'. The <button type="button" class="link" data-open-guide>Guide</button> shows how to set it up.</p>
 					<p class="sheet-state" id="sheet-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="sheet-state-text"></span></p>
@@ -411,44 +416,54 @@
 					<div class="row"><button type="button" class="main" id="connect">Save</button><button type="button" id="edit-sheet">Edit</button></div>
 					<div class="row" id="disconnect-row"><button type="button" class="quiet" id="disconnect" hidden>Disconnect this device</button></div>
 					<p class="muted" id="connect-status" role="status"></p>
-
+					</section>
+					<section class="part">
 					<h3>Import</h3>
 					<p class="muted">Bring in entries from a CSV file, or drop one anywhere on the page. The <button type="button" class="link" data-open-guide="guide-import">Guide</button> shows how to lay it out.</p>
 					<div class="row"><button type="button" id="import-pick">Choose a CSV</button></div>
 					<input type="file" id="import-file" accept=".csv,.tsv,.txt,text/csv" hidden>
-
+					</section>
+					<section class="part">
 					<h3>Backup</h3>
 					<p class="muted">Everything on this device, as a spreadsheet file. It imports back as it is.</p>
 					<div class="row"><button type="button" id="export">Download CSV</button></div>
+					</section>
 				</div>
 			</dialog>
 
 			<!-- ── Guide ───────────────────────────── -->
-			<dialog id="guide" aria-labelledby="guide-title">
+			<dialog id="guide" class="two-col" aria-labelledby="guide-title">
 				<div class="dialog-head"><h2 id="guide-title">Guide</h2><button type="button" data-close>Done</button></div>
 				<div class="dialog-body">
+					<section class="part">
 					<h3 style="margin-top: 0">The idea</h3>
 					<p>This follows Matthew Dicks' "Homework for Life" from his book <i>Storyworthy</i>. At the end of each day, ask yourself which moment from today you'd tell as a story if you had to, then write it down. A sentence or two is plenty.</p>
 					<p>Most days feel like nothing happened. Doing this every day trains you to notice the small moments, and over time it becomes a record of a life you'd otherwise forget.</p>
-
+					</section>
+					<section class="part">
 					<h3>Writing</h3>
 					<p>One entry a day. Write it and tap <b>Post</b>. After that, the day shows what you posted; tap <b>Edit</b> to change it, then <b>Save changes</b> or <b>Cancel</b>. Deleting is in Edit too. The title, emoji and rating are all optional.</p>
 					<p>What you type is kept as a draft on this device as you go, so closing the page or switching days won't lose it. It goes to your Sheet when you post or save.</p>
-
+					</section>
+					<section class="part">
 					<h3>Stars</h3>
 					<p>Tap a star once for a full star, again for a half star, and a third time to clear the rating.</p>
-
+					</section>
+					<section class="part">
 					<h3>Location</h3>
 					<p>Type a place, pick one you've used before from the suggestions, or tap the pin to fill in where you are. The pin asks your browser for your location, then looks up the town's name on OpenStreetMap; that only happens when you tap it. Entries with a pinned location get a map link.</p>
-
+					</section>
+					<section class="part">
 					<h3>Emoji</h3>
 					<p>Your last five emojis are ready to tap. For another, tap the dashed pill and type one: on a phone, switch to the emoji keyboard; on Windows, press <b>Win + .</b>; on a Mac, press <b>Ctrl + Cmd + Space</b>. It takes one emoji only. Tap a picked emoji again to unpick it.</p>
-
+					</section>
+					<section class="part">
 					<h3>Looking back</h3>
 					<p><b>On this day</b>, under Write, shows what you wrote on this date in past years, and on this day of the month over the past year.</p>
 					<p><b>History</b> lets you search, filter by emoji or rating, and jump to any month. <b>Random</b> opens an entry at random. Tap <b>Another</b> to keep going.</p>
 					<p><b>Progress</b> shows the days you've written, your streaks, your ratings over time and your most used emojis. A streak still counts today until the day is over.</p>
-
+					</section>
+					<section class="part">
 					<h3 id="guide-import">Importing from a CSV</h3>
 					<p>In Settings, tap <b>Choose a CSV</b>, or drop the file anywhere on the page. You'll see how many entries it found before anything changes.</p>
 					<p>The first row has to be column names. Their order doesn't matter, capitals don't matter, and any other columns are ignored.</p>
@@ -467,10 +482,12 @@
 					<p>Put quotes around an entry that has commas or line breaks in it. Spreadsheet apps do this for you: in Google Sheets choose <b>File → Download → CSV</b>, and in Excel save as <b>CSV UTF-8</b> so emojis come through. Semicolon and tab separated files work too.</p>
 					<p>It's one entry a day, so if a day is in the file twice, the last one is used. If the file has days you've already written, you choose whether to replace them or keep what you have. Rows without a date or an entry, or dated in the future, are skipped, and you'll be told how many.</p>
 					<p>Other names work for columns too: Day for Date; Text, Journal, Body or Notes for Entry; Stars for Rating; Place for Location.</p>
-
+					</section>
+					<section class="part">
 					<h3>Saving</h3>
 					<p>Entries save on this device right away, even offline, and go to your Google Sheet when you're online, in a tab called "Journal".</p>
-
+					</section>
+					<section class="part">
 					<h3 id="guide-setup">Setting up your Google Sheet</h3>
 					<p>Use a new Sheet for your journal, apart from the trackers'. The script is the same one.</p>
 					<ol>
@@ -481,9 +498,11 @@
 						<li>Choose <b>Deploy → New deployment → Web app</b>, with <b>Execute as</b> Me and <b>Who has access</b> Anyone. Copy the address.</li>
 						<li>Paste the address and key into Settings and tap Save. Do this once on each device.</li>
 					</ol>
-
+					</section>
+					<section class="part">
 					<h3>Privacy</h3>
 					<p>Your entries go only to your own Google Sheet, and are kept on this device so it works offline. Only someone with the key can read or change them through the script.</p>
+					</section>
 				</div>
 			</dialog>
 		</main>

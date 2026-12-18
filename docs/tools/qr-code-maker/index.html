@@ -23,6 +23,8 @@
 		<link rel="apple-touch-icon" href="../../assets/png/qr-code-maker.png">
 		<link rel="stylesheet" href="../../assets/css/scroll.css">
 		<link rel="stylesheet" href="../../assets/css/tool.css">
+		<link rel="stylesheet" href="../../assets/css/popup.css">
+		<script defer src="../../assets/js/popup.js"></script>  <!-- the Guide pop-up -->
 		<style>
 			/* The tool's own colours. look.js swaps in the site's when you come from raiwet.ca. */
 			:where(html) { --brand: #b3206e; }
@@ -34,8 +36,11 @@
 			.tick input { flex: none; width: 1.4rem; height: 1.4rem; margin: 0; accent-color: var(--brand); }
 
 			/* The preview sits on white in both modes, like paper, unless you pick another background */
-			.preview { display: flex; justify-content: center; margin: 1.5rem 0 1rem; padding: 1rem; border-radius: 20px; background: var(--pill-bg); }
-			.preview svg { display: block; width: 100%; max-width: 280px; height: auto; border-radius: 8px; }
+			.preview { display: flex; justify-content: center; margin: 1.5rem 0 1rem; padding: 1rem 0 1.4rem; }
+			.preview:not(:has(svg)) { padding: 1rem; border-radius: 20px; background: var(--pill-bg); }  /* nothing to show yet */
+			/* A soft glow in the scheme colour, like the QR code on the Contact page, so the white code shows against a white page */
+			.preview svg { display: block; width: 100%; max-width: 280px; height: auto; border-radius: 16px; box-shadow: 0 8px 22px color-mix(in srgb, var(--brand) 25%, transparent); }
+			@media (prefers-color-scheme: dark) { .preview svg { box-shadow: 0 8px 15px color-mix(in srgb, var(--brand) 35%, transparent); } }
 			.preview p { margin: 5.5rem 1rem; text-align: center; }
 			.preview.clear svg { background: repeating-conic-gradient(#d4d4d4 0 25%, #ffffff 0 50%) 0 0 / 20px 20px; }  /* see-through */
 
@@ -145,25 +150,40 @@
 				</div>
 			</form>
 
-			<details class="guide">
-				<summary><span>Guide</span></summary>
-				<h2>SVG or PNG?</h2>
-				<p>Use SVG for printing and design work, since it stays sharp at any size. Use PNG (2048 pixels) for texts, documents and social media.</p>
-				<h2>Making sure it scans</h2>
-				<dl>
-					<dt>Colours</dt><dd>Keep the code dark and the background light. With no background, put it on something light.</dd>
-					<dt>Space</dt><dd>Leave the blank border around it.</dd>
-					<dt>Toughness</dt><dd>How much can be dirty or damaged and still scan. Low is about 7%, medium 15% and high 30%. Higher makes a busier code.</dd>
-					<dt>Size</dt><dd>On paper, go for at least 2 cm across, and bigger if there's a lot in it or people will scan from a distance.</dd>
-				</dl>
-				<p>Always scan it with your phone before you print a stack of them.</p>
-				<h2>They don't expire</h2>
-				<p>Your link or text is in the code itself, so it works for as long as the link does. Nobody can track or switch it off, but you can't change it later either.</p>
-				<h2>Privacy</h2>
-				<p>Everything happens on your device. What you type, including Wi-Fi passwords, is never sent or saved. Anyone who scans a Wi-Fi code can read the password.</p>
-				<h2>Credits</h2>
-				<p>Codes are worked out by <a href="https://github.com/kazuhikoarase/qrcode-generator" target="_blank" rel="noopener">QR Code Generator for JavaScript</a> by Kazuhiko Arase (<a href="../../assets/js/qrcode-LICENSE.txt" target="_blank" rel="noopener">MIT License</a>). QR Code is a registered trademark of Denso Wave.</p>
-			</details>
+			<div class="foot">
+				<button type="button" id="open-guide"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><span>Guide</span></button>
+			</div>
+			<dialog id="guide" class="two-col" aria-labelledby="guide-title">
+				<div class="dialog-head"><h2 id="guide-title">Guide</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<section class="part">
+						<h3>SVG or PNG?</h3>
+						<p>Use SVG for printing and design work, since it stays sharp at any size. Use PNG (2048 pixels) for texts, documents and social media.</p>
+					</section>
+					<section class="part">
+						<h3>Making sure it scans</h3>
+						<dl>
+							<dt>Colours</dt><dd>Keep the code dark and the background light. With no background, put it on something light.</dd>
+							<dt>Space</dt><dd>Leave the blank border around it.</dd>
+							<dt>Toughness</dt><dd>How much can be dirty or damaged and still scan. Low is about 7%, medium 15% and high 30%. Higher makes a busier code.</dd>
+							<dt>Size</dt><dd>On paper, go for at least 2 cm across, and bigger if there's a lot in it or people will scan from a distance.</dd>
+						</dl>
+						<p>Always scan it with your phone before you print a stack of them.</p>
+					</section>
+					<section class="part">
+						<h3>They don't expire</h3>
+						<p>Your link or text is in the code itself, so it works for as long as the link does. Nobody can track or switch it off, but you can't change it later either.</p>
+					</section>
+					<section class="part">
+						<h3>Privacy</h3>
+						<p>Everything happens on your device. What you type, including Wi-Fi passwords, is never sent or saved. Anyone who scans a Wi-Fi code can read the password.</p>
+					</section>
+					<section class="part">
+						<h3>Credits</h3>
+						<p>Codes are worked out by <a href="https://github.com/kazuhikoarase/qrcode-generator" target="_blank" rel="noopener">QR Code Generator for JavaScript</a> by Kazuhiko Arase (<a href="../../assets/js/qrcode-LICENSE.txt" target="_blank" rel="noopener">MIT License</a>). QR Code is a registered trademark of Denso Wave.</p>
+					</section>
+				</div>
+			</dialog>
 		</main>
 
 		<script src="../../assets/js/qrcode.js"></script>  <!-- works out the pattern -->

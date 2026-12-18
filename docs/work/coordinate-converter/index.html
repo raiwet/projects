@@ -25,6 +25,8 @@
 		<link rel="icon" type="image/svg+xml" href="../../assets/svg/coordinate-converter.svg">
 		<link rel="apple-touch-icon" href="../../assets/png/coordinate-converter.png">
 		<link rel="stylesheet" href="../../assets/css/scroll.css">
+		<link rel="stylesheet" href="../../assets/css/popup.css">
+		<script defer src="../../assets/js/popup.js"></script>  <!-- the Guide pop-up -->
 		<script src="../../assets/js/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
 
 		<style>
@@ -98,23 +100,18 @@
 			.zone label { margin: 0; }
 			.note { margin: 0 0 1rem; }
 
-			.guide { margin-top: 2.5rem; padding: 0 1.2rem; border: 2px solid var(--pill-bg); border-radius: 20px; }
-			.guide summary { margin: 0 -1.2rem; padding: 0.8rem 1.2rem; border-radius: 18px; font-size: 1.05rem; font-weight: 600; cursor: pointer; }
-			.guide summary span { margin-left: 0.5rem; }
-			.guide summary::marker { color: var(--brand); }
-			.guide h2 { margin: 1.2rem 0 0.4rem; font-size: 1.15rem; }
-			.guide p { margin: 0.3rem 0 0.8rem; }
-			.guide dl { margin: 0 0 1rem; }
-			.guide dt { font-weight: 600; }
-			.guide dd { margin: 0 0 0.6rem; }
-			.guide code { font-size: 0.95em; overflow-wrap: anywhere; }
-			.guide a { text-decoration: underline; text-decoration-color: var(--brand); text-underline-offset: 0.2em; }
+			#guide p { margin: 0.3rem 0 0.8rem; }
+			#guide dl { margin: 0 0 1rem; }
+			#guide dt { font-weight: 600; }
+			#guide dd { margin: 0 0 0.6rem; }
+			#guide code { font-size: 0.95em; overflow-wrap: anywhere; }
+			#guide a { text-decoration: underline; text-decoration-color: var(--brand); text-underline-offset: 0.2em; }
 			/* On a computer: what you typed on the left, the answers beside it */
 			@media (min-width: 960px) {
 				.cc { max-width: calc(900px + 50px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); column-gap: 2.5rem; align-items: start;
 					grid-template-areas: "logo logo" "title title" "form out" "status out" "guide guide"; grid-template-rows: auto auto auto 1fr auto; }
 				.cc > .logo { grid-area: logo; } .cc > h1 { grid-area: title; } .cc > form { grid-area: form; } .cc > .status { grid-area: status; }
-				.cc > #out { grid-area: out; margin-top: 0; } .cc > .guide { grid-area: guide; }
+				.cc > #out { grid-area: out; margin-top: 0; } .cc > .foot { grid-area: guide; }
 			}
 		</style>
 	</head>
@@ -151,31 +148,46 @@
 				<p class="note" id="nearby"></p>
 			</div>
 
-			<details class="guide">
-				<summary><span>Guide</span></summary>
-				<h2>What you can type</h2>
-				<dl>
-					<dt>LSD</dt><dd><code>04-12-017-20W2</code>, as LSD, section, township, range and meridian. Zeros are optional.</dd>
-					<dt>Quarter or section</dt><dd><code>SW-12-17-20W2</code> or <code>12-17-20W2</code></dd>
-					<dt>Well identifier (UWI)</dt><dd><code>101/04-12-017-20W2/00</code></dd>
-					<dt>Latitude, longitude</dt><dd><code>50.4452, -104.6189</code> or <code>50°26'42.7"N 104°37'8"W</code></dd>
-					<dt>UTM</dt><dd><code>13U 527060 5588240</code>, as zone, easting and northing</dd>
-				</dl>
-				<h2>How accurate it is</h2>
-				<p>A land description gives you the centre of that LSD, quarter or section. An LSD is about 400 m across. Latitude, longitude and UTM convert to within a metre (NAD83 and WGS84 are treated as the same).</p>
-				<dl>
-					<dt>Alberta</dt><dd>Uses the province's own survey grid.</dd>
-					<dt>Saskatchewan and Manitoba</dt><dd>Estimated by dividing up federal township outlines.</dd>
-					<dt>No signal</dt><dd>Calculated from the survey's rules. In Saskatchewan most points are within about 200 m, but a few are much further off. Manitoba is rougher, and east of the Principal Meridian isn't covered.</dd>
-				</dl>
-				<p>Check the map before relying on it. Don't use it for staking, licensing or anything that needs a legal survey.</p>
-				<h2>Privacy</h2>
-				<p>To look up the land grid, the land description or coordinates are sent to the Alberta or federal government's map service. This page doesn't save anything.</p>
-				<h2>Link to a location</h2>
-				<p>Add <code>?q=</code> and a location to this page's address, like <code>?q=04-12-017-20W2</code></p>
-				<h2>Sources</h2>
-				<p>Contains information licensed under the <a href="https://open.alberta.ca/licence" target="_blank" rel="noopener">Open Government Licence – Alberta</a> (Alberta Township System v4.1). Township outlines: Dominion Land Survey Grid, Government of Canada.</p>
-			</details>
+			<div class="foot">
+				<button type="button" id="open-guide"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><span>Guide</span></button>
+			</div>
+			<dialog id="guide" class="two-col" aria-labelledby="guide-title">
+				<div class="dialog-head"><h2 id="guide-title">Guide</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<section class="part">
+						<h3>What you can type</h3>
+						<dl>
+							<dt>LSD</dt><dd><code>04-12-017-20W2</code>, as LSD, section, township, range and meridian. Zeros are optional.</dd>
+							<dt>Quarter or section</dt><dd><code>SW-12-17-20W2</code> or <code>12-17-20W2</code></dd>
+							<dt>Well identifier (UWI)</dt><dd><code>101/04-12-017-20W2/00</code></dd>
+							<dt>Latitude, longitude</dt><dd><code>50.4452, -104.6189</code> or <code>50°26'42.7"N 104°37'8"W</code></dd>
+							<dt>UTM</dt><dd><code>13U 527060 5588240</code>, as zone, easting and northing</dd>
+						</dl>
+					</section>
+					<section class="part">
+						<h3>How accurate it is</h3>
+						<p>A land description gives you the centre of that LSD, quarter or section. An LSD is about 400 m across. Latitude, longitude and UTM convert to within a metre (NAD83 and WGS84 are treated as the same).</p>
+						<dl>
+							<dt>Alberta</dt><dd>Uses the province's own survey grid.</dd>
+							<dt>Saskatchewan and Manitoba</dt><dd>Estimated by dividing up federal township outlines.</dd>
+							<dt>No signal</dt><dd>Calculated from the survey's rules. In Saskatchewan most points are within about 200 m, but a few are much further off. Manitoba is rougher, and east of the Principal Meridian isn't covered.</dd>
+						</dl>
+						<p>Check the map before relying on it. Don't use it for staking, licensing or anything that needs a legal survey.</p>
+					</section>
+					<section class="part">
+						<h3>Privacy</h3>
+						<p>To look up the land grid, the land description or coordinates are sent to the Alberta or federal government's map service. This page doesn't save anything.</p>
+					</section>
+					<section class="part">
+						<h3>Link to a location</h3>
+						<p>Add <code>?q=</code> and a location to this page's address, like <code>?q=04-12-017-20W2</code></p>
+					</section>
+					<section class="part">
+						<h3>Sources</h3>
+						<p>Contains information licensed under the <a href="https://open.alberta.ca/licence" target="_blank" rel="noopener">Open Government Licence – Alberta</a> (Alberta Township System v4.1). Township outlines: Dominion Land Survey Grid, Government of Canada.</p>
+					</section>
+				</div>
+			</dialog>
 		</main>
 
 		<script>
@@ -433,7 +445,7 @@ const Geo = (function () {
 	}
 
 	function parseLatLon(s) {
-		const bad = new Error("I can't read that. The guide below shows what works.");
+		const bad = new Error("I can't read that. The Guide shows what works.");
 		const letters = s.match(/[NSEW]/g) || [];
 		const t = s.replace(/\b(LAT(ITUDE)?|LON(G(ITUDE)?)?)\b:?/g, ' ');
 		if (/[^\d\s.,;:+\-°º'"NSEW]/.test(t)) throw bad;

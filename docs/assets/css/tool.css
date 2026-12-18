@@ -122,20 +122,11 @@ html body { padding-bottom: 0; }  /* the site leaves room for its footer, which 
 .choices input:checked + span { background: var(--brand); color: var(--brand-ink); }
 .choices input:focus-visible + span { outline: 3px solid var(--text); outline-offset: 2px; }
 
-/* ── Guide ────────────────────────────────────── */
+/* ── Guide (the pop-up itself is in popup.css) ─ */
 
-.guide { margin-top: 2.5rem; padding: 0 1.2rem; border: 2px solid var(--pill-bg); border-radius: 20px; }
-.guide summary { margin: 0 -1.2rem; padding: 0.8rem 1.2rem; border-radius: 18px; font-size: 1.05rem; font-weight: 600; cursor: pointer; }
-.guide summary span { margin-left: 0.5rem; }
-.guide summary::marker { color: var(--brand); }
-.guide h2 { margin: 1.2rem 0 0.4rem; font-size: 1.15rem; }
-.guide p { margin: 0.3rem 0 0.8rem; }
-.guide ol { margin: 0 0 1.2rem; padding-left: 1.4rem; }
-.guide li::marker { color: var(--brand); }
-.guide dl { margin: 0 0 1rem; }
-.guide dt { font-weight: 600; }
-.guide dd { margin: 0 0 0.6rem; }
-.guide code { font-size: 0.95em; overflow-wrap: anywhere; }
+#guide dt { font-weight: 600; }
+#guide dd { margin: 0 0 0.6rem; }
+#guide a { text-decoration: underline; text-decoration-color: var(--brand); text-underline-offset: 0.2em; }
 
 /* iPhone Safari draws date boxes at its own width; make them fill the row like the other boxes */
 .tool input[type="date"] { -webkit-appearance: none; appearance: none; display: block; min-width: 100%; text-align: left; }

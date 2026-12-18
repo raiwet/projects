@@ -50,6 +50,10 @@
 				.side-split:not(:has(> .side:not([hidden]):not(:empty))) { max-width: 40rem; grid-template-columns: minmax(0, 1fr); }
 				.side-split > .side:empty { display: none; }  /* nothing beside it: keep the form a comfortable width */
 				dialog { width: min(48rem, calc(100% - 3rem)); }
+				dialog.two-col { width: min(62rem, calc(100% - 3rem)); }  /* Settings and Guide: two columns, each topic kept whole */
+				dialog.two-col .dialog-body { columns: 2; column-gap: 2.5rem; }
+				dialog.two-col .part { break-inside: avoid; margin: 0 0 1.6rem; }
+				dialog.two-col .part > h3:first-child { margin-top: 0; }
 				.history-cols { columns: 2; column-gap: 2.5rem; }
 				.history-cols > * { break-inside: avoid; }
 			}
@@ -136,7 +140,7 @@
 			.dialog-head h2 { margin: 0 !important; }
 			.tool .dialog-head button { min-height: 38px; }
 			.dialog-body { padding: 1.2rem 1.2rem 1.6rem; }
-			.dialog-body > * + * { margin-top: 1rem; }
+			.dialog-body > * + *, .part > * + * { margin-top: 1rem; }
 			.dialog-body h3 { margin: 1.6rem 0 0.4rem; font-size: 1.05rem; }
 			.dialog-body p, .dialog-body ol, .dialog-body ul { margin-top: 0.4rem; margin-bottom: 0.4rem; }
 			.dialog-body ol, .dialog-body ul { padding-left: 1.4rem; }
@@ -242,9 +246,10 @@
 			</div>
 
 			<!-- ── Settings ────────────────────────── -->
-			<dialog id="settings" aria-labelledby="settings-title">
+			<dialog id="settings" class="two-col" aria-labelledby="settings-title">
 				<div class="dialog-head"><h2 id="settings-title">Settings</h2><button type="button" data-close>Done</button></div>
 				<div class="dialog-body">
+					<section class="part">
 					<h3 style="margin-top: 0">Google Sheet</h3>
 					<p class="muted">Paste in the two things from setting up your Sheet. The <button type="button" class="link" data-open-guide>Guide</button> shows how.</p>
 					<p class="sheet-state" id="sheet-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="sheet-state-text"></span></p>
@@ -253,7 +258,8 @@
 					<div class="row"><button type="button" class="main" id="connect">Save</button><button type="button" id="edit-sheet">Edit</button></div>
 					<div class="row" id="disconnect-row"><button type="button" class="quiet" id="disconnect" hidden>Disconnect this device</button></div>
 					<p class="muted" id="connect-status" role="status"></p>
-
+					</section>
+					<section class="part">
 					<h3>Units</h3>
 					<fieldset>
 						<legend>New exercises and charts use</legend>
@@ -266,14 +272,17 @@
 						<div><label for="step-kg">− and + change kg by</label><input id="step-kg" type="number" min="0.25" step="0.25" inputmode="decimal"></div>
 						<div><label for="step-lb">− and + change lb by</label><input id="step-lb" type="number" min="0.5" step="0.5" inputmode="decimal"></div>
 					</div>
-
+					</section>
+					<section class="part">
 					<h3>Exercises</h3>
 					<div class="row" style="margin-top: 0"><button type="button" id="add-exercise">Add an exercise</button></div>
 					<div id="exercise-list"></div>
-
+					</section>
+					<section class="part">
 					<h3>Backup</h3>
 					<p class="muted">Everything on this device, as a spreadsheet file.</p>
 					<div class="row"><button type="button" id="export">Download CSV</button></div>
+					</section>
 				</div>
 			</dialog>
 
@@ -295,9 +304,10 @@
 			</dialog>
 
 			<!-- ── Guide ───────────────────────────── -->
-			<dialog id="guide" aria-labelledby="guide-title">
+			<dialog id="guide" class="two-col" aria-labelledby="guide-title">
 				<div class="dialog-head"><h2 id="guide-title">Guide</h2><button type="button" data-close>Done</button></div>
 				<div class="dialog-body">
+					<section class="part">
 					<h3 style="margin-top: 0">Logging a workout</h3>
 					<ol>
 						<li>Pick the exercise. Your sets from last time are filled in.</li>
@@ -306,16 +316,19 @@
 					</ol>
 					<p>The kg and lb choice is remembered for each exercise, so dumbbells can stay in pounds. Your Sheet also gets every weight in kg, so charts can mix them.</p>
 					<p>Leave a set's weight blank for bodyweight exercises.</p>
-
+					</section>
+					<section class="part">
 					<h3>History and Progress</h3>
 					<p><b>History</b> lists past workouts, newest first. Tap Edit to change or delete one.</p>
 					<p><b>Progress</b> charts an exercise over time. For weights, <i>Heaviest</i> is your top set and <i>Total lifted</i> is weight × reps for every set that day.</p>
-
+					</section>
+					<section class="part">
 					<h3>Saving</h3>
 					<p>Workouts save on this device right away, even with no signal, and go to your Google Sheet when you're online. The line under the buttons says if anything is waiting.</p>
 					<p>Your exercises, default unit and weight steps are saved to the Sheet too, so every device you connect gets them.</p>
 					<p>You can fix values in the Sheet itself, and they'll show up here next time it syncs. Add new workouts here, though, since each one needs an ID.</p>
-
+					</section>
+					<section class="part">
 					<h3 id="guide-setup">Setting up your Google Sheet</h3>
 					<p>You only do this once. Other devices just need the address and key.</p>
 					<ol>
@@ -329,9 +342,11 @@
 					</ol>
 					<p>"Anyone" lets this page reach the script, but nothing happens without your key. Keep the key private. If it ever gets out, run <b>newKey</b> the same way as setup.</p>
 					<p>If you change the script later, use <b>Deploy → Manage deployments</b>, edit, and pick a new version, so the address stays the same.</p>
-
+					</section>
+					<section class="part">
 					<h3>Privacy</h3>
 					<p>Your workouts go only to your own Google Sheet, and are kept on this device so it works offline.</p>
+					</section>
 				</div>
 			</dialog>
 		</main>

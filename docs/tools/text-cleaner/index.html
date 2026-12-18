@@ -22,6 +22,8 @@
 		<link rel="apple-touch-icon" href="../../assets/png/text-cleaner.png">
 		<link rel="stylesheet" href="../../assets/css/scroll.css">
 		<link rel="stylesheet" href="../../assets/css/tool.css">
+		<link rel="stylesheet" href="../../assets/css/popup.css">
+		<script defer src="../../assets/js/popup.js"></script>  <!-- the Guide pop-up -->
 		<style>
 			/* The tool's own colours. look.js swaps in the site's when you come from raiwet.ca. */
 			:where(html) { --brand: #1b7a46; }
@@ -37,15 +39,14 @@
 			.tick { display: flex !important; align-items: center; gap: 0.5rem; margin: 0 !important; font-weight: 400 !important; }
 			.tick input { flex: none; width: 1.4rem; height: 1.4rem; margin: 0; accent-color: var(--brand); }
 			.ticks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.4rem; }
-			/* On a computer: your text on the left, staying in view, and the buttons beside it */
+			/* On a computer: the text across the top, a few lines tall and growing as it fills; the buttons in two columns below */
 			@media (min-width: 960px) {
-				main.tool { max-width: calc(900px + 50px); display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); column-gap: 2.5rem; align-items: start; }
-				main.tool > * { grid-column: 1 / -1; }
-				main.tool > .editor { grid-column: 1; position: sticky; top: 1.5rem; }
-				main.tool > .side { grid-column: 2; }
-				.editor #text { height: calc(100vh - 14rem); min-height: 20rem; }
-				.side .sticky { position: static; margin: 0; padding: 0; }
-				.side .sticky .row:first-child { margin-top: 2rem; }
+				main.tool { max-width: calc(900px + 50px); }
+				#text { min-height: calc(4lh + 1.6rem); max-height: 60vh; resize: none; }
+				.sticky { display: flex; flex-wrap: wrap; column-gap: 1.6rem; margin: 0.4rem 0 0; padding: 0.3rem 0; }
+				.groups { columns: 2; column-gap: 2.5rem; }
+				.groups .group { break-inside: avoid; margin: 0 0 1.6rem !important; }
+				.status:empty { display: none; }
 			}
 		</style>
 		<script src="../../assets/js/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
@@ -78,96 +79,111 @@
 				</div>
 				<p class="status" id="status" role="status"></p>
 
-				<fieldset class="group">
-					<legend>Spaces and lines</legend>
-					<div class="choices">
-						<button type="button" data-do="trim">Trim</button>
-						<button type="button" data-do="spaces">Single spaces</button>
-						<button type="button" data-do="tabs">Tabs to spaces</button>
-						<button type="button" data-do="noblank">Remove blank lines</button>
-						<button type="button" data-do="oneblank">One blank line at most</button>
-						<button type="button" data-do="unwrap">Join broken lines</button>
-						<button type="button" data-do="oneline">All on one line</button>
-						<button type="button" data-do="nospaces">Remove all spaces</button>
-					</div>
-				</fieldset>
+				<div class="groups">
+					<fieldset class="group">
+						<legend>Spaces and lines</legend>
+						<div class="choices">
+							<button type="button" data-do="trim">Trim</button>
+							<button type="button" data-do="spaces">Single spaces</button>
+							<button type="button" data-do="tabs">Tabs to spaces</button>
+							<button type="button" data-do="noblank">Remove blank lines</button>
+							<button type="button" data-do="oneblank">One blank line at most</button>
+							<button type="button" data-do="unwrap">Join broken lines</button>
+							<button type="button" data-do="oneline">All on one line</button>
+							<button type="button" data-do="nospaces">Remove all spaces</button>
+						</div>
+					</fieldset>
 
-				<fieldset class="group">
-					<legend>Capitals</legend>
-					<div class="choices">
-						<button type="button" data-do="sentence">Sentence case</button>
-						<button type="button" data-do="title">Title Case</button>
-						<button type="button" data-do="lower">lowercase</button>
-						<button type="button" data-do="upper">UPPERCASE</button>
-						<button type="button" data-do="swap">sWAP cASE</button>
-						<button type="button" data-do="camel">camelCase</button>
-						<button type="button" data-do="snake">snake_case</button>
-						<button type="button" data-do="kebab">kebab-case</button>
-					</div>
-				</fieldset>
+					<fieldset class="group">
+						<legend>Capitals</legend>
+						<div class="choices">
+							<button type="button" data-do="sentence">Sentence case</button>
+							<button type="button" data-do="title">Title Case</button>
+							<button type="button" data-do="lower">lowercase</button>
+							<button type="button" data-do="upper">UPPERCASE</button>
+							<button type="button" data-do="swap">sWAP cASE</button>
+							<button type="button" data-do="camel">camelCase</button>
+							<button type="button" data-do="snake">snake_case</button>
+							<button type="button" data-do="kebab">kebab-case</button>
+						</div>
+					</fieldset>
 
-				<fieldset class="group">
-					<legend>Characters</legend>
-					<div class="choices">
-						<button type="button" data-do="hidden">Remove hidden characters</button>
-						<button type="button" data-do="straight">Straight quotes and dashes</button>
-						<button type="button" data-do="curly">Curly quotes and dashes</button>
-						<button type="button" data-do="accents">Remove accents</button>
-						<button type="button" data-do="emoji">Remove emoji</button>
-						<button type="button" data-do="punctuation">Remove punctuation</button>
-						<button type="button" data-do="numbers">Remove numbers</button>
-						<button type="button" data-do="html">Remove HTML</button>
-						<button type="button" data-do="markdown">Remove Markdown</button>
-					</div>
-				</fieldset>
+					<fieldset class="group">
+						<legend>Characters</legend>
+						<div class="choices">
+							<button type="button" data-do="hidden">Remove hidden characters</button>
+							<button type="button" data-do="straight">Straight quotes and dashes</button>
+							<button type="button" data-do="curly">Curly quotes and dashes</button>
+							<button type="button" data-do="accents">Remove accents</button>
+							<button type="button" data-do="emoji">Remove emoji</button>
+							<button type="button" data-do="punctuation">Remove punctuation</button>
+							<button type="button" data-do="numbers">Remove numbers</button>
+							<button type="button" data-do="html">Remove HTML</button>
+							<button type="button" data-do="markdown">Remove Markdown</button>
+						</div>
+					</fieldset>
 
-				<fieldset class="group">
-					<legend>Lists</legend>
-					<div class="choices">
-						<button type="button" data-do="sort">Sort A to Z</button>
-						<button type="button" data-do="unsort">Sort Z to A</button>
-						<button type="button" data-do="dedupe">Remove duplicates</button>
-						<button type="button" data-do="reverse">Reverse order</button>
-						<button type="button" data-do="shuffle">Shuffle</button>
-						<button type="button" data-do="number">Number the lines</button>
-						<button type="button" data-do="bullet">Add bullets</button>
-						<button type="button" data-do="unbullet">Remove bullets and numbers</button>
-						<button type="button" data-do="commas">Lines to commas</button>
-						<button type="button" data-do="lines">Commas to lines</button>
-					</div>
-				</fieldset>
+					<fieldset class="group">
+						<legend>Lists</legend>
+						<div class="choices">
+							<button type="button" data-do="sort">Sort A to Z</button>
+							<button type="button" data-do="unsort">Sort Z to A</button>
+							<button type="button" data-do="dedupe">Remove duplicates</button>
+							<button type="button" data-do="reverse">Reverse order</button>
+							<button type="button" data-do="shuffle">Shuffle</button>
+							<button type="button" data-do="number">Number the lines</button>
+							<button type="button" data-do="bullet">Add bullets</button>
+							<button type="button" data-do="unbullet">Remove bullets and numbers</button>
+							<button type="button" data-do="commas">Lines to commas</button>
+							<button type="button" data-do="lines">Commas to lines</button>
+						</div>
+					</fieldset>
 
-				<form class="group" id="replace-form">
-					<div class="replace">
-						<div><label for="find">Find</label><input id="find" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
-						<div><label for="with">Replace with</label><input id="with" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
-					</div>
-					<div class="ticks">
-						<button>Replace all</button>
-						<label class="tick"><input type="checkbox" id="case"> Match capitals</label>
-						<label class="tick"><input type="checkbox" id="regex"> Pattern (regex)</label>
-					</div>
-				</form>
+					<form class="group" id="replace-form">
+						<div class="replace">
+							<div><label for="find">Find</label><input id="find" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+							<div><label for="with">Replace with</label><input id="with" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+						</div>
+						<div class="ticks">
+							<button>Replace all</button>
+							<label class="tick"><input type="checkbox" id="case"> Match capitals</label>
+							<label class="tick"><input type="checkbox" id="regex"> Pattern (regex)</label>
+						</div>
+					</form>
+				</div>
 
 			</div>
-			<details class="guide">
-				<summary><span>Guide</span></summary>
-				<h2>How it works</h2>
-				<p>Each button changes the text in the box, and you can use as many as you like. Undo takes you back a step at a time.</p>
-				<p>To change only part of the text, select it first.</p>
-				<h2>Quick clean</h2>
-				<p>The usual fixes in one tap: removes hidden characters, spaces at the ends of lines, double spaces and extra blank lines.</p>
-				<h2>Some that need explaining</h2>
-				<dl>
-					<dt>Join broken lines</dt><dd>For text copied from PDFs and emails, where every line ends early. Paragraphs, lists and blank lines stay.</dd>
-					<dt>Remove hidden characters</dt><dd>Invisible ones that come along when you copy from websites and cause odd problems, like zero-width spaces.</dd>
-					<dt>Sentence and Title Case</dt><dd>Words in all capitals, like NASA, stay that way unless everything is in capitals. Sentence case can't recognize names, so check those.</dd>
-					<dt>Lines to commas</dt><dd>Turns a column from a spreadsheet into a list like <code>a, b, c</code>.</dd>
-					<dt>Pattern (regex)</dt><dd>For advanced searches, like <code>\d+</code> for any number. In the replacement, <code>$1</code> is the first group, <code>\n</code> a new line and <code>\t</code> a tab.</dd>
-				</dl>
-				<h2>Privacy</h2>
-				<p>Everything happens on your device. Your text is never sent or saved, so it's gone when you close the page.</p>
-			</details>
+			<div class="foot">
+				<button type="button" id="open-guide"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><span>Guide</span></button>
+			</div>
+			<dialog id="guide" class="two-col" aria-labelledby="guide-title">
+				<div class="dialog-head"><h2 id="guide-title">Guide</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<section class="part">
+						<h3>How it works</h3>
+						<p>Each button changes the text in the box, and you can use as many as you like. Undo takes you back a step at a time.</p>
+						<p>To change only part of the text, select it first.</p>
+					</section>
+					<section class="part">
+						<h3>Quick clean</h3>
+						<p>The usual fixes in one tap: removes hidden characters, spaces at the ends of lines, double spaces and extra blank lines.</p>
+					</section>
+					<section class="part">
+						<h3>Some that need explaining</h3>
+						<dl>
+							<dt>Join broken lines</dt><dd>For text copied from PDFs and emails, where every line ends early. Paragraphs, lists and blank lines stay.</dd>
+							<dt>Remove hidden characters</dt><dd>Invisible ones that come along when you copy from websites and cause odd problems, like zero-width spaces.</dd>
+							<dt>Sentence and Title Case</dt><dd>Words in all capitals, like NASA, stay that way unless everything is in capitals. Sentence case can't recognize names, so check those.</dd>
+							<dt>Lines to commas</dt><dd>Turns a column from a spreadsheet into a list like <code>a, b, c</code>.</dd>
+							<dt>Pattern (regex)</dt><dd>For advanced searches, like <code>\d+</code> for any number. In the replacement, <code>$1</code> is the first group, <code>\n</code> a new line and <code>\t</code> a tab.</dd>
+						</dl>
+					</section>
+					<section class="part">
+						<h3>Privacy</h3>
+						<p>Everything happens on your device. Your text is never sent or saved, so it's gone when you close the page.</p>
+					</section>
+				</div>
+			</dialog>
 		</main>
 
 		<script>
@@ -319,7 +335,15 @@ const Text = (function () {
 	const past = [], future = [], LIMIT = 100;
 	const many = (n, one, more) => `${n.toLocaleString()} ${n === 1 ? one : more || one + 's'}`;
 
+	// On a computer the box starts a few lines tall and grows with what's in it (up to most of the window)
+	const wide = matchMedia('(min-width: 960px)');
+	function grow() {
+		box.style.height = '';
+		if (wide.matches) box.style.height = Math.min(box.scrollHeight + 4, innerHeight * 0.6) + 'px';
+	}
+	wide.addEventListener('change', grow);
 	function refresh() {
+		grow();
 		const c = Text.count(box.value);
 		$('counts').textContent = [many(c.words, 'word'), many(c.chars, 'character'), many(c.lines, 'line')].join(' · ');
 		$('undo').disabled = !past.length;

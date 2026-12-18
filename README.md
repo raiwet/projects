@@ -31,6 +31,12 @@ Shared files are in `docs/assets/`, sorted by type like the other repos:
 Google Sheet script), and each project's icon in `svg/` and `png/`, named after
 its folder. Pages two folders down link to `../../assets/`.
 
+The Guide is a pop-up opened by the button under each tool. `css/popup.css` and
+`js/popup.js` handle it for the simple tools (Guide content goes in
+`<dialog id="guide" class="two-col">`, one `<section class="part">` per topic, so it
+can sit in two columns on a computer). The trackers carry their own copy of that
+code, and their builder wraps Settings and Guide topics the same way.
+
 ## Adding a project
 
 1. Make a folder inside a group, with an `index.html` in it. Its place is its
