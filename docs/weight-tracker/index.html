@@ -219,7 +219,7 @@
 				<button type="button" id="open-guide"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><span>Guide</span></button>
 			</div>
 
-			<div class="drop" id="drop" hidden><div>Drop a CSV to import weigh-ins</div></div>
+			<div class="drop" id="drop" hidden><div>Drop a file to import weigh-ins</div></div>
 
 			<!-- ── Importing ───────────────────────── -->
 			<dialog id="importer" aria-labelledby="import-title">
@@ -273,9 +273,9 @@
 					<p class="muted" id="goal-status" role="status"></p>
 
 					<h3>Import</h3>
-					<p class="muted">Bring in weigh-ins from a CSV file, or drop one anywhere on the page. The <button type="button" class="link" data-open-guide="guide-import">Guide</button> shows how to lay it out.</p>
-					<div class="row"><button type="button" id="import-pick">Choose a CSV</button></div>
-					<input type="file" id="import-file" accept=".csv,.tsv,.txt,text/csv" hidden>
+					<p class="muted">Bring in weigh-ins from a CSV, or from an Apple Health or Google Health export. You can also drop the file anywhere on the page. The <button type="button" class="link" data-open-guide="guide-import">Guide</button> shows how.</p>
+					<div class="row"><button type="button" id="import-pick">Choose a file</button></div>
+					<input type="file" id="import-file" accept=".csv,.tsv,.txt,.zip,.xml,.json,text/csv,application/zip" hidden>
 
 					<h3>Backup</h3>
 					<p class="muted">Everything on this device, as a spreadsheet file. It imports back as it is.</p>
@@ -305,8 +305,30 @@
 					<h3>Saving</h3>
 					<p>Weigh-ins save on this device right away, even offline, and go to your Google Sheet when you're online. They go in a tab called "Body weight", and your height, goal and units in "Weight settings", so every device you connect gets them.</p>
 
-					<h3 id="guide-import">Importing from a CSV</h3>
-					<p>In Settings, tap <b>Choose a CSV</b>, or drop the file anywhere on the page. You'll see how many weigh-ins it found before anything changes.</p>
+					<h3 id="guide-import">Importing weigh-ins</h3>
+					<p>In Settings, tap <b>Choose a file</b>, or drop the file anywhere on the page. It reads a CSV, an Apple Health export or a Google Health export. You'll see how many weigh-ins it found before anything changes, and the file is read on your device; it isn't uploaded anywhere.</p>
+
+					<h3 id="guide-apple">From Apple Health</h3>
+					<ol>
+						<li>Open the <b>Health</b> app on your iPhone.</li>
+						<li>Tap your picture or initials at the top right.</li>
+						<li>Tap <b>Export All Health Data</b>, then <b>Export</b>. It can take a few minutes.</li>
+						<li>Choose <b>Save to Files</b> and save <b>export.zip</b>.</li>
+						<li>Here, in Settings, tap <b>Choose a file</b> and pick export.zip.</li>
+					</ol>
+					<p>It brings in your weight, plus body fat and waist where you have them, one weigh-in a day (the last one that day). Apple exports everything in one file, which can be very large, so reading it can take a minute.</p>
+
+					<h3 id="guide-google">From Google Health</h3>
+					<ol>
+						<li>In the <b>Google Health</b> app, tap your picture, then <b>Settings → Manage data and privacy → Export your data</b>. On a computer, go to <a href="https://takeout.google.com" target="_blank" rel="noopener">takeout.google.com</a> instead.</li>
+						<li>Tap <b>Deselect all</b>, then tick <b>Google Health</b>.</li>
+						<li>Tap <b>Next step</b>, choose <b>.zip</b>, and tap <b>Create export</b>.</li>
+						<li>Google emails you when it's ready, which can take hours. Download the zip; the link expires after a while.</li>
+						<li>Here, in Settings, tap <b>Choose a file</b> and pick the zip.</li>
+					</ol>
+					<p>It finds the weight files inside and brings in your weight and body fat. If the file doesn't say whether weights are kg or lb, it works it out from the BMI in the file and your height, or uses your unit from Settings. If Google splits a big export into several zips, try each one. An old Fitbit export works the same way.</p>
+
+					<h3 id="guide-csv">From a CSV</h3>
 					<p>The first row has to be column names. Their order doesn't matter, capitals don't matter, and any other columns are ignored.</p>
 					<dl class="cols">
 						<dt>Date (needed)</dt><dd>Year, month, day, like 2025-03-14. 2025/3/14 works too.</dd>
@@ -554,7 +576,101 @@ const B = (function () {
 		return { entries: Object.values(got).sort((a, b) => a.date.localeCompare(b.date)), notes };
 	}
 
-	return { readCSV, ENTRIES, PROFILE, COLUMNS, PROFILE_COLUMNS, CM_PER_IN, num, round, fmt, toKg, fromKg, bmi, day, addDays, row, fromTable, profileRows, profileFrom, series, averages, trend, goalStats, chart };
+	// ── Apple Health and Google Health exports ────
+
+	// Apple Health: one <Record ...> per line of export.xml. Weight, body fat and waist, one weigh-in a day.
+	const APPLE = { HKQuantityTypeIdentifierBodyMass: 'weight', HKQuantityTypeIdentifierBodyFatPercentage: 'fat', HKQuantityTypeIdentifierWaistCircumference: 'waist' };
+	function appleCollector(today) {
+		const days = {};  // date → { weight, unit, fat, waist, waistUnit, at }
+		let fatOnly = 0;
+		return {
+			line(line) {
+				if (line.indexOf('<Record ') < 0 || line.indexOf('HKQuantityTypeIdentifier') < 0) return;
+				const type = (line.match(/ type="([^"]+)"/) || [])[1], kind = APPLE[type];
+				if (!kind) return;
+				const a = {};
+				for (const m of line.matchAll(/ (unit|value|startDate)="([^"]*)"/g)) a[m[1]] = m[2];
+				const date = (a.startDate || '').slice(0, 10), v = num(a.value);
+				if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today || v === '') return;
+				const d = days[date] || (days[date] = {});
+				const at = a.startDate;
+				if (kind === 'weight') {
+					const u = a.unit === 'lb' ? 'lb' : a.unit === 'kg' ? 'kg' : a.unit === 'g' ? 'g' : '';
+					if (!u || (d.at && d.at > at)) return;  // the latest reading of the day wins
+					d.weight = u === 'g' ? v / 1000 : v; d.unit = u === 'g' ? 'kg' : u; d.at = at;
+				} else if (kind === 'fat') d.fat = v <= 1 ? round(v * 100, 1) : round(v, 1);  // Apple stores 24% as 0.24
+				else if (kind === 'waist') {
+					const u = a.unit === 'in' ? 'in' : a.unit === 'cm' ? 'cm' : a.unit === 'm' ? 'm' : '';
+					if (u) { d.waist = u === 'm' ? round(v * 100, 1) : round(v, 1); d.waistUnit = u === 'in' ? 'in' : 'cm'; }
+				}
+			},
+			done() {
+				const entries = [];
+				for (const date of Object.keys(days).sort()) {
+					const d = days[date];
+					if (d.weight === undefined) { fatOnly++; continue; }
+					const kg = toKg(d.weight, d.unit);
+					if (!(kg >= 20 && kg <= 400)) continue;
+					entries.push({ date, weight: round(d.weight, 2), unit: d.unit, fat: d.fat > 2 && d.fat < 75 ? d.fat : '', waist: d.waist || '', waistUnit: d.waistUnit || 'cm', notes: '' });
+				}
+				return { entries, notes: { noDate: 0, future: 0, noWeight: 0, fat: 0, repeats: 0, measureOnly: fatOnly } };
+			},
+		};
+	}
+
+	// Google Health (and Fitbit) Takeout: JSON files of weigh-ins. Old Fitbit files give the weight
+	// without a unit, so BMI and your height decide between kg and lb when they can.
+	function googleCollector(today, defaultUnit, heightCm) {
+		const days = {};
+		let guessed = 0, votesKg = 0, votesLb = 0;
+		const toIso = s => {
+			s = String(s || '').trim();
+			let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+			if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+			m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);  // Fitbit's MM/DD/YY
+			if (m) return `${m[3].length === 2 ? '20' + m[3] : m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
+			return '';
+		};
+		return {
+			json(text) {
+				let data;
+				try { data = JSON.parse(text); } catch (e) { return; }
+				const list = Array.isArray(data) ? data : Object.values(data || {}).find(Array.isArray) || [];
+				for (const x of list) {
+					if (!x || typeof x !== 'object') continue;
+					const date = toIso(x.date || x.dateTime || x.startTime || x.timestamp || x.sampleTime);
+					if (!date || date > today) continue;
+					let w = '', u = '';
+					if (num(x.weightGrams) !== '') { w = num(x.weightGrams) / 1000; u = 'kg'; }
+					else if (num(x.weightKg ?? x.weightKilograms) !== '') { w = num(x.weightKg ?? x.weightKilograms); u = 'kg'; }
+					else if (num(x.weight) !== '') {
+						w = num(x.weight);
+						const bmiNow = num(x.bmi);
+						if (bmiNow && heightCm) {  // which unit gives the BMI the file recorded?
+							const asKg = bmi(w, heightCm), asLb = bmi(toKg(w, 'lb'), heightCm);
+							Math.abs(asKg - bmiNow) < Math.abs(asLb - bmiNow) ? votesKg++ : votesLb++;
+						}
+						guessed++;
+					} else continue;
+					const time = String(x.time || '');
+					const prev = days[date];
+					if (prev && prev.time > time) continue;  // the latest of the day wins
+					const fat = num(x.fat ?? x.bodyFatPercentage ?? x.percentage);
+					days[date] = { date, weight: w, unit: u, time, fat: fat > 2 && fat < 75 ? round(fat, 1) : '' };
+				}
+			},
+			done() {
+				const fileUnit = votesKg || votesLb ? (votesKg >= votesLb ? 'kg' : 'lb') : defaultUnit;
+				const entries = Object.keys(days).sort().map(date => {
+					const d = days[date], u = d.unit || fileUnit;
+					return { date, weight: round(d.weight, 2), unit: u, fat: d.fat, waist: '', waistUnit: 'cm', notes: '' };
+				}).filter(e => { const kg = toKg(e.weight, e.unit); return kg >= 20 && kg <= 400; });
+				return { entries, notes: { noDate: 0, future: 0, noWeight: 0, fat: 0, repeats: 0 }, unitNote: guessed ? (votesKg || votesLb ? `Weights read as ${fileUnit}, going by the BMI in the file.` : `The file doesn't say kg or lb, so weights are read as ${fileUnit}, your unit in Settings. If that's wrong, switch units in Settings and import again.`) : '' };
+			},
+		};
+	}
+
+	return { appleCollector, googleCollector, readCSV, ENTRIES, PROFILE, COLUMNS, PROFILE_COLUMNS, CM_PER_IN, num, round, fmt, toKg, fromKg, bmi, day, addDays, row, fromTable, profileRows, profileFrom, series, averages, trend, goalStats, chart };
 })();
 		</script>
 
@@ -1078,23 +1194,110 @@ const B = (function () {
 	// Pick a CSV in Settings, or drop one anywhere on the page.
 
 	let pending = null;
-	function importFile(file) {
-		if (!file) return;
-		if (!/\.(csv|txt|tsv)$/i.test(file.name) && !/csv|text/.test(file.type)) return showImport('That isn\u2019t a CSV file.');
-		if (file.size > 20e6) return showImport('That file is too big to import.');
-		const reader = new FileReader();
-		reader.onload = () => {
-			const got = B.readCSV(String(reader.result), today(), unit());
-			if (got.error) return showImport(got.error);
-			if (!got.entries.length) return showImport('Nothing to import. ' + skipped(got.notes));
-			const overlap = got.entries.filter(e => onDate(e.date)).length;
-			pending = got;
-			const n = got.entries.length, them = n === 1 ? '1 weigh-in' : `${n.toLocaleString('en-CA')} weigh-ins`;
-			const span = n > 1 ? `, from ${niceDate(got.entries[0].date)} to ${niceDate(got.entries[n - 1].date)}` : '';
-			showImport(`Found ${them} in ${file.name}${span}.` + (overlap ? ` ${overlap === 1 ? '1 is for a day' : `${overlap.toLocaleString('en-CA')} are for days`} you've already logged.` : ''), skipped(got.notes), overlap);
-		};
-		reader.onerror = () => showImport('Couldn\u2019t read that file.');
-		reader.readAsText(file);
+	let reading = false;
+	async function importFile(file) {
+		if (!file || reading) return;
+		const name = file.name.toLowerCase();
+		let got, from = file.name;
+		reading = true;
+		try {
+			if (name.endsWith('.zip')) [got, from] = await fromZip(file);
+			else if (name.endsWith('.xml')) { got = await fromApple(file.stream(), file.size); from = 'your Apple Health export'; }
+			else if (name.endsWith('.json')) { const g = B.googleCollector(today(), unit(), height()); g.json(await file.text()); got = g.done(); }
+			else if (/\.(csv|txt|tsv)$/.test(name) || /csv|text/.test(file.type)) {
+				if (file.size > 20e6) throw new Error('That file is too big to import.');
+				got = B.readCSV(await file.text(), today(), unit());
+			} else throw new Error('That isn\u2019t a file I can import. Try a CSV, or an Apple Health or Google Health export.');
+		} catch (e) {
+			reading = false;
+			return showImport(e.message && !/^(TypeError|RangeError)/.test(e.name) ? e.message : 'Couldn\u2019t read that file.');
+		}
+		reading = false;
+		if (got.error) return showImport(got.error);
+		if (!got.entries.length) return showImport('Nothing to import. ' + (skipped(got.notes) || 'No weigh-ins were in that file.'));
+		const overlap = got.entries.filter(e => onDate(e.date)).length;
+		pending = got;
+		const n = got.entries.length, them = n === 1 ? '1 weigh-in' : `${n.toLocaleString('en-CA')} weigh-ins`;
+		const span = n > 1 ? `, from ${niceDate(got.entries[0].date)} to ${niceDate(got.entries[n - 1].date)}` : '';
+		showImport(`Found ${them} in ${from}${span}.` + (overlap ? ` ${overlap === 1 ? '1 is for a day' : `${overlap.toLocaleString('en-CA')} are for days`} you've already logged.` : ''), [got.unitNote, skipped(got.notes)].filter(Boolean).join(' '), overlap);
+	}
+
+	// Apple's export.xml can be over a gigabyte, so it's read a piece at a time, line by line
+	async function fromApple(stream, size) {
+		const apple = B.appleCollector(today());
+		let seen = 0, shown = 0, rest = '';
+		const counted = stream.pipeThrough(new TransformStream({ transform(chunk, c) { seen += chunk.byteLength; c.enqueue(chunk); } }));
+		const reader = counted.pipeThrough(new TextDecoderStream()).getReader();
+		showImport('Reading your Apple Health export…');
+		for (;;) {
+			const { value, done } = await reader.read();
+			if (done) break;
+			const lines = (rest + value).split('\n');
+			rest = lines.pop();
+			for (const line of lines) apple.line(line);
+			const pct = Math.floor(seen / size * 100);
+			if (pct >= shown + 5) { shown = pct; $('import-text').textContent = `Reading your Apple Health export… ${Math.min(pct, 99)}%`; }
+		}
+		apple.line(rest);
+		return apple.done();
+	}
+
+	// A zip, read straight from the file: Apple's export.zip, or a Google Takeout zip
+	async function fromZip(file) {
+		const entries = await zipList(file);
+		const apple = entries.find(e => /(^|\/)export\.xml$/i.test(e.name));
+		if (apple) return [await fromApple(await zipStream(file, apple), apple.size || apple.packed), 'your Apple Health export'];
+		const jsons = entries.filter(e => /weight[^/]*\.json$/i.test(e.name) || /(body|weight)[^/]*\/[^/]*\.json$/i.test(e.name));
+		if (!jsons.length) throw new Error('That zip has no Apple Health or Google Health weigh-ins in it. If Google Takeout split your export into several zips, try the others.');
+		showImport('Reading your Google Health export…');
+		const g = B.googleCollector(today(), unit(), height());
+		for (const e of jsons) g.json(await new Response(await zipStream(file, e)).text());
+		return [g.done(), 'your Google Health export'];
+	}
+
+	// The zip's table of contents, from the end of the file (with ZIP64 for big exports)
+	async function zipList(file) {
+		const bytes = async (from, to) => new DataView(await file.slice(from, to).arrayBuffer());
+		const tailFrom = Math.max(0, file.size - 65557), tail = await bytes(tailFrom, file.size);
+		let at = -1;
+		for (let i = tail.byteLength - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { at = i; break; }
+		if (at < 0) throw new Error('That zip file looks damaged.');
+		let count = tail.getUint16(at + 10, true), dirSize = tail.getUint32(at + 12, true), dirAt = tail.getUint32(at + 16, true);
+		if (dirAt === 0xffffffff || count === 0xffff) {
+			const loc = at - 20;
+			if (loc >= 0 && tail.getUint32(loc, true) === 0x07064b50) {
+				const z = await bytes(Number(tail.getBigUint64(loc + 8, true)), Number(tail.getBigUint64(loc + 8, true)) + 56);
+				count = Number(z.getBigUint64(32, true)); dirSize = Number(z.getBigUint64(40, true)); dirAt = Number(z.getBigUint64(48, true));
+			}
+		}
+		const dir = await bytes(dirAt, dirAt + dirSize), out = [], text = new TextDecoder();
+		for (let p = 0, i = 0; i < count && p + 46 <= dir.byteLength; i++) {
+			if (dir.getUint32(p, true) !== 0x02014b50) break;
+			const method = dir.getUint16(p + 10, true), nameLen = dir.getUint16(p + 28, true), extraLen = dir.getUint16(p + 30, true), noteLen = dir.getUint16(p + 32, true);
+			let packed = dir.getUint32(p + 20, true), size = dir.getUint32(p + 24, true), local = dir.getUint32(p + 42, true);
+			const name = text.decode(new Uint8Array(dir.buffer, dir.byteOffset + p + 46, nameLen));
+			for (let x = p + 46 + nameLen; x < p + 46 + nameLen + extraLen; ) {  // ZIP64 sizes, for files over 4 GB
+				const id = dir.getUint16(x, true), len = dir.getUint16(x + 2, true);
+				if (id === 1) {
+					let y = x + 4;
+					if (size === 0xffffffff) { size = Number(dir.getBigUint64(y, true)); y += 8; }
+					if (packed === 0xffffffff) { packed = Number(dir.getBigUint64(y, true)); y += 8; }
+					if (local === 0xffffffff) { local = Number(dir.getBigUint64(y, true)); }
+				}
+				x += 4 + len;
+			}
+			out.push({ name, method, packed, size, local });
+			p += 46 + nameLen + extraLen + noteLen;
+		}
+		return out;
+	}
+	async function zipStream(file, e) {
+		const head = new DataView(await file.slice(e.local, e.local + 30).arrayBuffer());
+		const start = e.local + 30 + head.getUint16(26, true) + head.getUint16(28, true);
+		const raw = file.slice(start, start + e.packed).stream();
+		if (e.method === 0) return raw;
+		if (e.method !== 8 || !window.DecompressionStream) throw new Error('This browser can\u2019t open that zip. Unzip it first and choose the file inside.');
+		return raw.pipeThrough(new DecompressionStream('deflate-raw'));
 	}
 
 	function skipped(n) {
@@ -1104,6 +1307,7 @@ const B = (function () {
 		if (n.future) bits.push(`${n.future} dated in the future`);
 		const out = [];
 		if (bits.length) out.push(`Skipping ${bits.join(', ')}.`);
+		if (n.measureOnly) out.push(`${n.measureOnly} ${n.measureOnly === 1 ? 'day had' : 'days had'} body fat or waist but no weight, so ${n.measureOnly === 1 ? 'it\u2019s' : 'they\u2019re'} left out.`);
 		if (n.repeats) out.push(`${n.repeats} ${n.repeats === 1 ? 'day was' : 'days were'} in the file more than once, so the last one is used.`);
 		if (n.fat) out.push(`${n.fat} body fat ${n.fat === 1 ? 'figure didn\u2019t' : 'figures didn\u2019t'} look like a percentage, so ${n.fat === 1 ? 'it\u2019s' : 'they\u2019re'} left off.`);
 		return out.join(' ');
