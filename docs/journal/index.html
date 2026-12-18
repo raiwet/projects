@@ -8,7 +8,7 @@
 <html lang="en">
 	<head>
 		<meta charset="utf-8">
-		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
+		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://nominatim.openstreetmap.org; form-action 'none'; base-uri 'none'">
 		<meta name="robots" content="noindex">
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 		<title>Journal</title>
@@ -120,6 +120,14 @@
 			.tool .posted button { flex: 0 1 10rem; background: var(--bg); }
 			.tool button.quiet { flex: 0 1 auto; border-color: transparent; color: var(--text-muted); font-weight: 400; text-decoration: underline; text-underline-offset: 0.2em; }
 
+			.place-row { display: flex; gap: 0.5rem; }
+			.place-row input { flex: 1; min-width: 0; }
+			.tool .place-row button { flex: none; width: 48px; min-height: 48px; padding: 0; border-radius: 24px; }
+			.place-row svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+			#locate-status:empty { display: none; }
+			.place { margin: 0.4rem 0 0 !important; font-size: 0.95rem !important; }
+			.place a { color: inherit; }
+
 			/* Emoji pills, then a dashed pill for your own */
 			.emoji-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 			.emoji-row .choices { display: contents; }  /* all six wrap together */
@@ -205,6 +213,8 @@
 			.chart circle { fill: color-mix(in srgb, var(--brand) 45%, transparent); }
 			.block { margin-top: 2rem !important; }
 			.top-emojis { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+			.top-places { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+			.top-places li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 1rem; border-radius: 16px; background: var(--pill-bg); }
 			.top-emojis li { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.9rem; border-radius: 20px; background: var(--pill-bg); font-weight: 600; }
 		</style>
 		<script src="../assets/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
@@ -243,6 +253,15 @@
 					<label for="text">Entry</label>
 					<textarea id="text" rows="5" placeholder="What happened today that you'll want to remember?"></textarea>
 					<p class="under muted"><span id="draft-status" role="status"></span><span id="words"></span></p>
+				</div>
+				<div>
+					<label for="location">Location <span class="muted" style="font-weight: 400">(optional)</span></label>
+					<div class="place-row">
+						<input id="location" type="text" list="places" maxlength="120" autocomplete="off" placeholder="Type a place, or tap the pin">
+						<button type="button" id="locate" aria-label="Fill in where I am"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button>
+					</div>
+					<datalist id="places"></datalist>
+					<p class="under muted" id="locate-status" role="status"></p>
 				</div>
 				<div role="group" aria-labelledby="emoji-label">
 					<span class="label" id="emoji-label">Emoji <span class="muted" style="font-weight: 400">(optional)</span></span>
@@ -309,6 +328,10 @@
 						<label><input type="radio" name="range" value="all"><span>All</span></label>
 					</div>
 					<div class="chart" id="chart"></div>
+				</div>
+				<div class="block" id="place-box" hidden>
+					<h2>Where you've written from</h2>
+					<ul class="top-places" id="top-places"></ul>
 				</div>
 				<div class="block" id="emoji-box" hidden>
 					<h2>Most used emojis</h2>
@@ -381,6 +404,9 @@
 					<h3>Stars</h3>
 					<p>Tap a star once for a full star, again for a half star, and a third time to clear the rating.</p>
 
+					<h3>Location</h3>
+					<p>Type a place, pick one you've used before from the suggestions, or tap the pin to fill in where you are. The pin asks your browser for your location, then looks up the town's name on OpenStreetMap; that only happens when you tap it. Entries with a pinned location get a map link.</p>
+
 					<h3>Emoji</h3>
 					<p>Your last five emojis are ready to tap. For another, tap the dashed pill and type one: on a phone, switch to the emoji keyboard; on Windows, press <b>Win + .</b>; on a Mac, press <b>Ctrl + Cmd + Space</b>. It takes one emoji only. Tap a picked emoji again to unpick it.</p>
 
@@ -398,6 +424,7 @@
 						<dt>Title</dt><dd>Optional.</dd>
 						<dt>Emoji</dt><dd>Optional. One emoji; anything else is left off.</dd>
 						<dt>Rating</dt><dd>Optional. A number from 0 to 5, in halves like 3.5, or stars like ★★★½.</dd>
+						<dt>Location</dt><dd>Optional. A place name, like Regina, Saskatchewan. Latitude and Longitude columns add a map link.</dd>
 					</dl>
 					<p>For example:</p>
 					<pre class="example">Date,Title,Entry,Emoji,Rating
@@ -405,7 +432,7 @@
 2025-03-15,,Coffee with Dad. He finally told the fishing story.,☕,4</pre>
 					<p>Put quotes around an entry that has commas or line breaks in it. Spreadsheet apps do this for you: in Google Sheets choose <b>File → Download → CSV</b>, and in Excel save as <b>CSV UTF-8</b> so emojis come through. Semicolon and tab separated files work too.</p>
 					<p>It's one entry a day, so if a day is in the file twice, the last one is used. If the file has days you've already written, you choose whether to replace them or keep what you have. Rows without a date or an entry, or dated in the future, are skipped, and you'll be told how many.</p>
-					<p>Other names work for columns too: Day for Date; Text, Journal, Body or Notes for Entry; Stars for Rating.</p>
+					<p>Other names work for columns too: Day for Date; Text, Journal, Body or Notes for Entry; Stars for Rating; Place for Location.</p>
 
 					<h3>Saving</h3>
 					<p>Entries save on this device right away, even offline, and go to your Google Sheet when you're online, in a tab called "Journal".</p>
@@ -435,7 +462,7 @@ const J = (function () {
 	const TABLE = 'Journal';
 	const COLUMNS = [
 		['Entry ID', '@'], ['Date', 'yyyy-mm-dd'], ['Emoji', '@'], ['Rating', 'General'], ['Title', '@'], ['Entry', '@'],
-		['Words', 'General'], ['Logged', '@'], ['Updated', '@'],
+		['Location', '@'], ['Latitude', 'General'], ['Longitude', 'General'], ['Words', 'General'], ['Logged', '@'], ['Updated', '@'],
 	];
 	const STARTERS = ['😄', '🙂', '😐', '😔', '😤'];  // until you've used five of your own
 
@@ -468,7 +495,8 @@ const J = (function () {
 
 	// ── To and from the Sheet ────────────────────
 
-	const row = e => [e.id, e.date, e.emoji, e.rating || '', e.title, e.text, words(e.text), e.logged, e.updated];
+	const row = e => [e.id, e.date, e.emoji, e.rating || '', e.title, e.text, e.location || '', e.lat === undefined ? '' : e.lat, e.lng === undefined ? '' : e.lng, words(e.text), e.logged, e.updated];
+	const coord = (v, max) => { const n = Number(String(v).trim()); return String(v).trim() !== '' && Number.isFinite(n) && Math.abs(n) <= max ? n : ''; };
 
 	function fromTable(table) {
 		const entries = {};
@@ -481,7 +509,8 @@ const J = (function () {
 			if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
 			entries[id] = {
 				id, date, emoji: checkEmoji(get(r, 'Emoji')).emoji || '', rating: toRating(get(r, 'Rating')) || 0,
-				title: get(r, 'Title'), text: get(r, 'Entry'), logged: get(r, 'Logged'), updated: get(r, 'Updated'),
+				title: get(r, 'Title'), text: get(r, 'Entry'), location: get(r, 'Location'), lat: coord(get(r, 'Latitude'), 90), lng: coord(get(r, 'Longitude'), 180),
+				logged: get(r, 'Logged'), updated: get(r, 'Updated'),
 			};
 		}
 		return entries;
@@ -496,6 +525,12 @@ const J = (function () {
 		const seen = [];
 		for (const e of newest(entries)) if (e.emoji && !seen.includes(e.emoji)) { seen.push(e.emoji); if (seen.length === 5) break; }
 		for (const s of STARTERS) if (seen.length < 5 && !seen.includes(s)) seen.push(s);
+		return seen;
+	}
+
+	function places(entries) {
+		const seen = [];
+		for (const e of newest(entries)) if (e.location && !seen.includes(e.location)) seen.push(e.location);
 		return seen;
 	}
 
@@ -604,6 +639,9 @@ const J = (function () {
 		title: ['title', 'headline', 'subject'],
 		emoji: ['emoji', 'mood'],
 		rating: ['rating', 'stars', 'score'],
+		location: ['location', 'place', 'where'],
+		lat: ['latitude', 'lat'],
+		lng: ['longitude', 'lng', 'lon', 'long'],
 	};
 	function toDate(v) {
 		const m = String(v).trim().match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:$|[T\s])/);
@@ -633,12 +671,13 @@ const J = (function () {
 			if (e.error) notes.emoji++;
 			if (rating === null) notes.rating++;
 			if (got[date]) notes.repeats++;
-			got[date] = { date, text, title: cell('title'), emoji: e.emoji || '', rating: rating || 0 };
+			const lat = coord(cell('lat'), 90), lng = coord(cell('lng'), 180), both = lat !== '' && lng !== '';
+			got[date] = { date, text, title: cell('title'), emoji: e.emoji || '', rating: rating || 0, location: cell('location'), lat: both ? lat : '', lng: both ? lng : '' };
 		}
 		return { entries: Object.values(got).sort((a, b) => a.date.localeCompare(b.date)), notes };
 	}
 
-	return { TABLE, COLUMNS, day, addDays, words, checkEmoji, toRating, row, fromTable, newest, recentEmojis, streaks, memories, calendar, chart, readCSV };
+	return { TABLE, COLUMNS, day, addDays, words, checkEmoji, toRating, row, fromTable, newest, recentEmojis, places, streaks, memories, calendar, chart, readCSV };
 })();
 		</script>
 
@@ -766,9 +805,10 @@ const J = (function () {
 	let editing = null, emoji = '', rating = 0, touched = false, emojiError = '';
 	const onDate = d => J.newest(D.entries).find(e => e.date === d);
 	const say = text => { $('status').textContent = text; };
-	const form = () => ({ title: $('title').value, text: $('text').value, emoji, rating });
-	const same = (a, b) => a.title.trim() === b.title.trim() && a.text.trim() === b.text.trim() && a.emoji === b.emoji && (a.rating || 0) === (b.rating || 0);
-	const blank = { title: '', text: '', emoji: '', rating: 0 };
+	let lat = '', lng = '';  // set when you tap the pin, cleared if you type a different place
+	const form = () => ({ title: $('title').value, text: $('text').value, emoji, rating, location: $('location').value, lat, lng });
+	const same = (a, b) => a.title.trim() === b.title.trim() && a.text.trim() === b.text.trim() && a.emoji === b.emoji && (a.rating || 0) === (b.rating || 0) && (a.location || '').trim() === (b.location || '').trim() && String(a.lat ?? '') === String(b.lat ?? '');
+	const blank = { title: '', text: '', emoji: '', rating: 0, location: '', lat: '', lng: '' };
 
 	// A day you've posted shows the post, unless you're editing it (or left unsaved edits)
 	let changing = false;
@@ -786,6 +826,11 @@ const J = (function () {
 		$('text').value = use.text;
 		emoji = use.emoji;
 		rating = use.rating || 0;
+		$('location').value = use.location || '';
+		lat = use.lat ?? '';
+		lng = use.lng ?? '';
+		$('locate-status').textContent = '';
+		renderPlaces();
 		$('own-emoji').value = '';
 		setEmojiError('');
 		renderEmojis();
@@ -807,6 +852,7 @@ const J = (function () {
 			...(e.emoji || e.rating ? [el('p', { className: 'posted-top' }, ...(e.emoji ? [el('span', { className: 'big-emoji', textContent: e.emoji })] : []), ...(e.rating ? [starRow(e.rating)] : []))] : []),
 			...(e.title ? [el('h2', { textContent: e.title })] : []),
 			el('p', { className: 'posted-text', textContent: e.text }),
+			...placeLine(e),
 			...(when ? [el('p', { className: 'posted-when muted', textContent: when })] : []));
 	}
 	$('edit').addEventListener('click', () => { say(''); loadDate(true); $('text').focus(); });
@@ -881,6 +927,57 @@ const J = (function () {
 		changed();
 	});
 
+	// Location: type one, pick one you've used, or tap the pin to fill in where you are
+	function renderPlaces() {
+		$('places').replaceChildren(...J.places(D.entries).slice(0, 20).map(p => el('option', { value: p })));
+	}
+	let typedFrom = '';
+	$('location').addEventListener('focus', () => { typedFrom = $('location').value; });
+	$('location').addEventListener('input', () => {
+		if ($('location').value.trim() !== typedFrom.trim()) { lat = lng = ''; }  // a different place than the pin found
+		$('locate-status').textContent = '';
+		changed();
+	});
+	$('locate').addEventListener('click', () => {
+		if (!navigator.geolocation) { $('locate-status').textContent = 'This browser can\u2019t find your location. Type a place instead.'; return; }
+		$('locate').disabled = true;
+		$('locate-status').textContent = 'Finding where you are…';
+		navigator.geolocation.getCurrentPosition(async pos => {
+			const la = Math.round(pos.coords.latitude * 1e4) / 1e4, lo = Math.round(pos.coords.longitude * 1e4) / 1e4;
+			let name = '';
+			try { name = await placeName(la, lo); } catch (e) {}
+			$('locate').disabled = false;
+			$('location').value = name || `${la}, ${lo}`;
+			typedFrom = $('location').value;
+			lat = la; lng = lo;
+			$('locate-status').textContent = name ? 'Filled in from where you are. You can change the wording.' : 'Couldn\u2019t look up the place name, so the coordinates are filled in. You can type a name over them.';
+			changed();
+		}, err => {
+			$('locate').disabled = false;
+			$('locate-status').textContent = err.code === 1 ? 'Location is off for this site. Allow it in your browser or phone settings, or type a place.' : 'Couldn\u2019t find where you are just now. Type a place instead.';
+		}, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
+	});
+	// A town or city name from OpenStreetMap; only asked when you tap the pin
+	async function placeName(la, lo) {
+		const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&addressdetails=1&lat=${la}&lon=${lo}`, { referrerPolicy: 'origin', headers: { 'Accept-Language': navigator.language || 'en' } });
+		if (!r.ok) return '';
+		const a = (await r.json()).address || {};
+		const town = a.city || a.town || a.village || a.hamlet || a.municipality || a.county || '';
+		const region = a.state || a.province || a.region || '';
+		return [town, region && region !== town ? region : (town ? '' : a.country)].filter(Boolean).join(', ') || a.country || '';
+	}
+	// A place shown with an entry, and a map link when it came from the pin
+	const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
+	function placeLine(e) {
+		if (!e.location) return [];
+		const p = el('p', { className: 'place muted' }, el('span', { textContent: '\u{1F4CD} ' }));
+		if (e.lat !== '' && e.lat !== undefined && e.lng !== '' && e.lng !== undefined) {
+			const href = apple ? `https://maps.apple.com/?ll=${e.lat},${e.lng}&q=${encodeURIComponent(e.location)}` : `https://www.google.com/maps/search/?api=1&query=${e.lat},${e.lng}`;
+			p.append(el('a', { href, target: '_blank', rel: 'noopener', textContent: e.location }));
+		} else p.append(e.location);
+		return [p];
+	}
+
 	// Stars: tap once for a full star, again for a half, and a third time to clear
 	function renderStars() {
 		$('stars').querySelectorAll('button').forEach(b => {
@@ -904,7 +1001,8 @@ const J = (function () {
 		if (emojiError) { say('Fix the emoji first, or clear it.'); $('own-emoji').focus(); return; }
 		if (!$('text').value.trim()) { say('Write something first.'); $('text').focus(); return; }
 		const d = $('date').value || today(), old = editing && D.entries[editing], now = new Date().toISOString();
-		const entry = { id: editing || uuid(), date: d, title: $('title').value.trim(), text: $('text').value.trim(), emoji, rating, logged: old ? old.logged : now, updated: now };
+		const place = $('location').value.trim();
+		const entry = { id: editing || uuid(), date: d, title: $('title').value.trim(), text: $('text').value.trim(), emoji, rating, location: place, lat: place ? lat : '', lng: place ? lng : '', logged: old ? old.logged : now, updated: now };
 		clearTimeout(draftTimer);
 		D.entries[entry.id] = entry;
 		delete D.drafts[d];
@@ -949,6 +1047,7 @@ const J = (function () {
 			...(e.emoji || e.rating ? [el('p', { className: 'reader-top' }, ...(e.emoji ? [el('span', { className: 'big-emoji', textContent: e.emoji })] : []), ...(e.rating ? [starRow(e.rating)] : []))] : []),
 			...(e.title ? [el('h3', { className: 'reader-heading', textContent: e.title })] : []),
 			el('p', { className: 'reader-text', textContent: e.text }),
+			...placeLine(e),
 			el('p', { className: 'muted', textContent: fullDate(e.date) }));
 		$('reader-edit').onclick = () => edit(e.date);
 		$('reader-another').hidden = !randomMode;
@@ -976,7 +1075,7 @@ const J = (function () {
 		return J.newest(D.entries).filter(e => {
 			if (pick && e.emoji !== pick) return false;
 			if (least && e.rating < least) return false;
-			const hay = (e.title + ' ' + e.text).toLowerCase();
+			const hay = (e.title + ' ' + e.text + ' ' + (e.location || '')).toLowerCase();
 			return words.every(w => hay.includes(w));
 		});
 	}
@@ -1017,7 +1116,8 @@ const J = (function () {
 						...(e.rating ? [starRow(e.rating)] : [])),
 					button),
 				...(e.title ? [el('b', { className: 'jentry-title', textContent: e.title })] : []),
-				el('p', { textContent: e.text })));
+				el('p', { textContent: e.text }),
+				...placeLine(e)));
 		}
 		$('history').replaceChildren(...(out.length ? out : [el('p', { className: 'muted', textContent: Object.keys(D.entries).length ? 'Nothing matches.' : 'Nothing written yet.' })]));
 		$('more-history').hidden = list.length <= count;
@@ -1046,7 +1146,7 @@ const J = (function () {
 		if (!all.length) {
 			$('calendar').replaceChildren(el('p', { className: 'muted', textContent: 'Write your first entry to see your progress here.' }));
 			for (const id of ['stats', 'chart', 'top-emojis']) $(id).replaceChildren();
-			$('chart-box').hidden = $('emoji-box').hidden = true;
+			$('chart-box').hidden = $('emoji-box').hidden = $('place-box').hidden = true;
 			return;
 		}
 		const t = today(), width = $('calendar').clientWidth || 600;
@@ -1076,6 +1176,11 @@ const J = (function () {
 		const used = {};
 		for (const e of all) if (e.emoji) used[e.emoji] = (used[e.emoji] || 0) + 1;
 		const top = Object.keys(used).sort((a, b) => used[b] - used[a]).slice(0, 10);
+		const where = {};
+		for (const e of all) if (e.location) where[e.location] = (where[e.location] || 0) + 1;
+		const spots = Object.keys(where).sort((a, b) => where[b] - where[a]).slice(0, 8);
+		$('place-box').hidden = !spots.length;
+		$('top-places').replaceChildren(...spots.map(x => el('li', {}, el('span', { textContent: x }), el('span', { className: 'muted', textContent: where[x] }))));
 		$('emoji-box').hidden = !top.length;
 		$('top-emojis').replaceChildren(...top.map(x => el('li', {}, el('span', { className: 'jentry-emoji', textContent: x }), el('span', { textContent: used[x] }))));
 	}
