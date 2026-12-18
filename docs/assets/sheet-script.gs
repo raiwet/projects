@@ -3,7 +3,7 @@
 
 	Lets a tool save to and read from this Sheet. Each tool gets a Sheet of its
 	own, with this same script, and keeps its data in these tabs:
-	  Workout tracker: "Sets" and "Exercises"
+	  Workout tracker: "Sets", "Exercises" and "Workout settings"
 	  Weight tracker: "Body weight" and "Weight settings"
 	  Journal: "Journal"
 

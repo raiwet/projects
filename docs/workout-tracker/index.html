@@ -4,8 +4,8 @@
 	Logs workouts and charts progress. Saves on the device first, then to your
 	own Google Sheet through sheet-script.gs (setup is in the Guide).
 
-	The Sheet has a row per set, in a tab called "Sets", and the exercise list
-	in a tab called "Exercises".
+	The Sheet has a row per set, in a tab called "Sets", the exercise list in a
+	tab called "Exercises", and your unit and weight steps in "Workout settings".
 -->
 <html lang="en">
 	<head>
@@ -277,6 +277,7 @@
 
 					<h3>Saving</h3>
 					<p>Workouts save on this device right away, even with no signal, and go to your Google Sheet when you're online. The line under the buttons says if anything is waiting.</p>
+					<p>Your exercises, default unit and weight steps are saved to the Sheet too, so every device you connect gets them.</p>
 					<p>You can fix values in the Sheet itself, and they'll show up here next time it syncs. Add new workouts here, though, since each one needs an ID.</p>
 
 					<h3>Setting up your Google Sheet</h3>
@@ -480,7 +481,7 @@ const W = (function () {
 
 	function queue(op) {
 		// A newer change to the same thing replaces the older one
-		D.queue = D.queue.filter(o => !(o.type === 'exercises' && op.type === 'exercises') && !(o.id && o.id === op.id));
+		D.queue = D.queue.filter(o => !(!o.id && o.type === op.type) && !(o.id && o.id === op.id));
 		D.queue.push(op);
 		keep();
 	}
@@ -490,10 +491,24 @@ const W = (function () {
 	let syncing = false, again = false, problem = '';
 	const connected = () => !!(D.settings.url && D.settings.key);
 
+	// Your unit and weight steps go to the Sheet too, so every device has them
+	const PREFS = 'Workout settings', PREF_NAMES = [['unit', 'Default unit'], ['stepKg', 'Weight step (kg)'], ['stepLb', 'Weight step (lb)']];
+	function prefsFrom(table) {
+		if (!table || !table.rows || !table.rows.length) return null;
+		const got = {};
+		for (const [name, value] of table.rows) {
+			const k = (PREF_NAMES.find(p => p[1] === name) || [])[0];
+			if (k === 'unit' && (value === 'kg' || value === 'lb')) got.unit = value;
+			else if (k && W.num(value) > 0) got[k] = W.num(value);
+		}
+		return Object.keys(got).length ? got : null;
+	}
+
 	function toSheet(op) {
 		const headers = cols => cols.map(c => c[0]), formats = cols => cols.map(c => c[1]);
 		if (op.type === 'save') return D.entries[op.id] && { action: 'save', table: W.SETS, headers: headers(W.SET_COLUMNS), formats: formats(W.SET_COLUMNS), rows: W.rows(D.entries[op.id]) };
 		if (op.type === 'delete') return { action: 'delete', table: W.SETS, id: 'Entry ID', ids: [op.id] };
+		if (op.type === 'prefs') return { action: 'replace', table: PREFS, headers: ['Setting', 'Value'], formats: ['@', '@'], rows: PREF_NAMES.map(([k, name]) => [name, String(D.settings[k])]) };
 		if (op.type === 'exercises') return { action: 'replace', table: W.EXERCISES, headers: headers(W.EXERCISE_COLUMNS), formats: formats(W.EXERCISE_COLUMNS), rows: D.exercises.map(e => [e.name, e.type, e.unit]) };
 	}
 
@@ -507,7 +522,7 @@ const W = (function () {
 		try {
 			const answer = await fetch(D.settings.url, {
 				method: 'POST',  // sent as plain text, which Google's servers accept from any site
-				body: JSON.stringify({ key: D.settings.key, ops: sent.map(toSheet).filter(Boolean), pull: [W.SETS, W.EXERCISES] }),
+				body: JSON.stringify({ key: D.settings.key, ops: sent.map(toSheet).filter(Boolean), pull: [W.SETS, W.EXERCISES, PREFS] }),
 			}).then(r => r.json());
 			if (!answer.ok) throw new Error(answer.error === 'key' ? 'key' : 'sheet: ' + answer.error);
 			D.queue = D.queue.filter(op => !sent.includes(op));
@@ -521,6 +536,9 @@ const W = (function () {
 			const list = W.exercisesFrom(answer.tables[W.EXERCISES]);
 			if (list.length && !D.queue.some(op => op.type === 'exercises')) D.exercises = list;
 			else if (!list.length) { queue({ type: 'exercises' }); again = true; }
+			const prefs = prefsFrom(answer.tables[PREFS]);
+			if (prefs && !D.queue.some(op => op.type === 'prefs')) Object.assign(D.settings, prefs);
+			else if (!prefs) { queue({ type: 'prefs' }); again = true; }
 			D.lastSync = Date.now();
 			keep();
 			renderAll();
@@ -884,9 +902,10 @@ const W = (function () {
 		showConnection('Disconnected on this device. Your workouts stay here and in your Sheet.');
 		showSync();
 	});
-	document.querySelectorAll('[name=default-unit]').forEach(r => r.addEventListener('change', () => { D.settings.unit = r.value; keep(); }));
+	const prefsChanged = () => { queue({ type: 'prefs' }); sync(); };
+	document.querySelectorAll('[name=default-unit]').forEach(r => r.addEventListener('change', () => { D.settings.unit = r.value; prefsChanged(); }));
 	for (const [id, key] of [['step-kg', 'stepKg'], ['step-lb', 'stepLb']]) {
-		$(id).addEventListener('change', () => { const v = W.num($(id).value); if (v > 0) { D.settings[key] = v; keep(); } else $(id).value = D.settings[key]; });
+		$(id).addEventListener('change', () => { const v = W.num($(id).value); if (v > 0) { D.settings[key] = v; prefsChanged(); } else $(id).value = D.settings[key]; });
 	}
 
 	function renderExerciseList() {

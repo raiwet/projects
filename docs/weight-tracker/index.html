@@ -269,7 +269,7 @@
 					<p>Set a goal weight, and a date if you like, in Settings. Progress then shows how far you've come since you set it, when you'd get there at your current rate, and what it would take to make your date.</p>
 
 					<h3>Saving</h3>
-					<p>Weigh-ins save on this device right away, even offline, and go to your Google Sheet when you're online. They go in a tab called "Body weight", and your height and goal in "Weight settings".</p>
+					<p>Weigh-ins save on this device right away, even offline, and go to your Google Sheet when you're online. They go in a tab called "Body weight", and your height, goal and units in "Weight settings", so every device you connect gets them.</p>
 
 					<h3>Setting up your Google Sheet</h3>
 					<p>Use a new Sheet for your weight, apart from the workout tracker's. The script is the same one.</p>
@@ -300,7 +300,7 @@ const B = (function () {
 		['Body fat (%)', 'General'], ['Waist', 'General'], ['Waist unit', '@'], ['Notes', '@'], ['Logged', '@'],
 	];
 	const PROFILE_COLUMNS = [['Setting', '@'], ['Value', '@']];
-	const PROFILE_NAMES = { height: 'Height (cm)', goal: 'Goal weight (kg)', goalDate: 'Goal date', goalSince: 'Goal set on' };
+	const PROFILE_NAMES = { height: 'Height (cm)', goal: 'Goal weight (kg)', goalDate: 'Goal date', goalSince: 'Goal set on', unit: 'Weight unit', heightUnit: 'Height shown in' };
 
 	const num = v => {
 		const s = String(v === null || v === undefined ? '' : v).trim().replace(',', '.');
@@ -349,7 +349,9 @@ const B = (function () {
 		if (!table || !table.rows) return null;
 		for (const [name, value] of table.rows) {
 			const k = Object.keys(PROFILE_NAMES).find(x => PROFILE_NAMES[x] === name);
-			if (k) p[k] = k === 'goalDate' || k === 'goalSince' ? String(value).slice(0, 10) : num(value);
+			if (k === 'unit') { if (value === 'kg' || value === 'lb') p.unit = value; }
+			else if (k === 'heightUnit') { if (value === 'cm' || value === 'ft') p.heightUnit = value; }
+			else if (k) p[k] = k === 'goalDate' || k === 'goalSince' ? String(value).slice(0, 10) : num(value);
 		}
 		return Object.keys(p).length ? p : null;
 	}
@@ -467,7 +469,7 @@ const B = (function () {
 		const cols = c => c.map(x => x[0]), formats = c => c.map(x => x[1]);
 		if (op.type === 'save') return D.entries[op.id] && { action: 'save', table: B.ENTRIES, headers: cols(B.COLUMNS), formats: formats(B.COLUMNS), rows: [B.row(D.entries[op.id], height())] };
 		if (op.type === 'delete') return { action: 'delete', table: B.ENTRIES, id: 'Entry ID', ids: [op.id] };
-		if (op.type === 'profile') return { action: 'replace', table: B.PROFILE, headers: cols(B.PROFILE_COLUMNS), formats: formats(B.PROFILE_COLUMNS), rows: B.profileRows(D.profile) };
+		if (op.type === 'profile') return { action: 'replace', table: B.PROFILE, headers: cols(B.PROFILE_COLUMNS), formats: formats(B.PROFILE_COLUMNS), rows: B.profileRows(Object.assign({}, D.profile, { unit: D.settings.unit, heightUnit: D.settings.heightUnit })) };
 	}
 
 	async function sync() {
@@ -488,8 +490,18 @@ const B = (function () {
 			}
 			D.entries = fresh;
 			const profile = B.profileFrom(answer.tables[B.PROFILE]);
-			if (profile && !D.queue.some(op => op.type === 'profile')) D.profile = profile;
-			else if (!profile && Object.keys(D.profile).length) { queue({ type: 'profile' }); again = true; }
+			if (profile && !D.queue.some(op => op.type === 'profile')) {
+				const { unit: u, heightUnit: hu, ...rest } = profile;
+				D.profile = rest;
+				if (hu) D.settings.heightUnit = hu;
+				if (u && u !== unit()) {  // another device switched units: convert what's in the box
+					if (value !== '') value = B.round(B.fromKg(B.toKg(value, unit()), u), 1);
+					D.settings.unit = u;
+					$('weight').value = B.fmt(value);
+					$('weight-unit').textContent = u;
+				}
+				if (!u || !hu) { queue({ type: 'profile' }); again = true; }  // a Sheet from before these synced
+			} else if (!profile) { queue({ type: 'profile' }); again = true; }
 			D.lastSync = Date.now();
 			keep();
 			renderAll();
@@ -588,7 +600,8 @@ const B = (function () {
 		const g = B.num($('goal').value);
 		if (g !== '') $('goal').value = B.fmt(B.round(B.fromKg(B.toKg(g, unit()), r.value), 1));
 		D.settings.unit = r.value;
-		keep();
+		queue({ type: 'profile' });
+		sync();
 		$('weight').value = B.fmt(value);
 		$('weight-unit').textContent = $('goal-unit').textContent = unit();
 		renderAll();
@@ -791,7 +804,7 @@ const B = (function () {
 		renderAll();
 		sync();
 	}
-	document.querySelectorAll('[name=height-unit]').forEach(r => r.addEventListener('change', () => { D.settings.heightUnit = r.value; keep(); showHeight(); }));
+	document.querySelectorAll('[name=height-unit]').forEach(r => r.addEventListener('change', () => { D.settings.heightUnit = r.value; queue({ type: 'profile' }); sync(); showHeight(); }));
 	$('height-cm').addEventListener('change', () => { const v = B.num($('height-cm').value); setProfile({ height: v > 50 && v < 260 ? v : '' }); });
 	for (const id of ['height-ft', 'height-in']) $(id).addEventListener('change', () => {
 		const ft = B.num($('height-ft').value) || 0, inch = B.num($('height-in').value) || 0, cm = (ft * 12 + inch) * B.CM_PER_IN;
