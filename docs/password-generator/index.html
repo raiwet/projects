@@ -40,11 +40,12 @@
 		<style>
 			/* The tool's own look. look.js swaps in the site's when you come from raiwet.ca.
 			   (:where() lets the site's styles win without any extra effort.) */
-			:where(html) { --bg: #ffffff; --text: rgba(0, 0, 0, 0.8); --brand: #562bd9; --brand-ink: #ffffff; --brand-soft: #562bd9; --pill-bg: color-mix(in srgb, var(--brand-soft) 20%, var(--bg)); color-scheme: light dark; }
+			:where(html) { --bg: #ffffff; --text: rgba(0, 0, 0, 0.8); --brand: #562bd9; --brand-ink: #ffffff; --brand-soft: #562bd9; --pill-bg: color-mix(in srgb, var(--brand-soft) 20%, var(--bg)); --text-muted: color-mix(in srgb, var(--brand) 40%, #595959); color-scheme: light dark; }
 			:where(body) { margin: 0; background: var(--bg); color: var(--text); font: 0.9rem/1.6rem -apple-system, BlinkMacSystemFont, avenir next, avenir, segoe ui, helvetica neue, helvetica, Cantarell, Ubuntu, roboto, noto, arial, sans-serif; }
 			:where(a) { color: inherit; }
+			::placeholder { color: var(--text-muted); opacity: 0.75; }
 			@media (prefers-color-scheme: dark) {
-				:where(html) { --bg: #1c1c1e; --text: rgba(255, 255, 255, 0.88); --brand: #9a7bff; --brand-ink: #1c1c1e; --brand-soft: #9a7bff; }
+				:where(html) { --bg: #1c1c1e; --text: rgba(255, 255, 255, 0.88); --brand: #9a7bff; --brand-ink: #1c1c1e; --text-muted: color-mix(in srgb, var(--brand) 40%, #a6a6a6); --brand-soft: #9a7bff; }
 			}
 
 			.pw { max-width: 40rem; margin: 0 auto; padding: 0 25px 3rem; }
@@ -70,7 +71,7 @@
 				user-select: all;
 				-webkit-user-select: all;
 			}
-			.pw-info { margin: 0.7rem 0 1.3rem; color: color-mix(in srgb, var(--text) 75%, transparent); }
+			.pw-info { margin: 0.7rem 0 1.3rem; color: var(--text-muted); }
 
 			.pw button, .pw-choice span {
 				display: flex;
@@ -137,7 +138,7 @@
 			.pw li::marker { color: var(--brand); }
 			.pw code { font-size: 0.9em; overflow-wrap: anywhere; }
 			.pw a { text-decoration: underline; text-decoration-color: var(--brand); text-underline-offset: 0.2em; }
-			.pw-credit { margin-top: 2.5rem !important; color: color-mix(in srgb, var(--text) 75%, transparent); font-size: 0.9rem !important; }
+			.pw-credit { margin-top: 2.5rem !important; color: var(--text-muted); font-size: 0.9rem !important; }
 		</style>
 	</head>
 	<body>

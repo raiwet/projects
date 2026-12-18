@@ -11,6 +11,8 @@
 	--brand-ink: #ffffff;
 	--brand-soft: var(--brand);
 	--pill-bg: color-mix(in srgb, var(--brand-soft) 20%, var(--bg));
+	/* Quieter text: grey with a tint of the tool's colour, like the site's */
+	--text-muted: color-mix(in srgb, var(--brand) 40%, #595959);
 	color-scheme: light dark;
 }
 
@@ -19,6 +21,7 @@
 		--bg: #1b1b1d;
 		--text: rgba(255, 255, 255, 0.88);
 		--brand-ink: #1b1b1d;
+		--text-muted: color-mix(in srgb, var(--brand) 40%, #a6a6a6);
 	}
 }
 
@@ -46,7 +49,8 @@ html body { padding-bottom: 0; }  /* the site leaves room for its footer, which 
 .tool fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .tool a { color: inherit; text-decoration: underline; text-decoration-color: var(--brand); text-underline-offset: 0.2em; }
 .tool .status { min-height: 1.6rem; margin: 0.6rem 0 1rem; overflow-wrap: anywhere; }
-.tool .muted { color: color-mix(in srgb, var(--text) 80%, transparent); }
+.tool .muted { color: var(--text-muted); }
+.tool ::placeholder { color: var(--text-muted); opacity: 0.75; }
 
 /* ── Boxes to type in ─────────────────────────── */
 

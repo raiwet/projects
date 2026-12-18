@@ -30,11 +30,12 @@
 		<style>
 			/* The tool's own look. look.js swaps in the site's when you come from raiwet.ca.
 			   (:where() lets the site's styles win without any extra effort.) */
-			:where(html) { --bg: #ffffff; --text: rgba(0, 0, 0, 0.8); --brand: #b8420a; --brand-ink: #ffffff; --brand-soft: #b8420a; --pill-bg: color-mix(in srgb, var(--brand-soft) 20%, var(--bg)); color-scheme: light dark; }
+			:where(html) { --bg: #ffffff; --text: rgba(0, 0, 0, 0.8); --brand: #b8420a; --brand-ink: #ffffff; --brand-soft: #b8420a; --pill-bg: color-mix(in srgb, var(--brand-soft) 20%, var(--bg)); --text-muted: color-mix(in srgb, var(--brand) 40%, #595959); color-scheme: light dark; }
 			:where(body) { margin: 0; background: var(--bg); color: var(--text); font: 0.9rem/1.6rem -apple-system, BlinkMacSystemFont, avenir next, avenir, segoe ui, helvetica neue, helvetica, Cantarell, Ubuntu, roboto, noto, arial, sans-serif; }
 			:where(a) { color: inherit; }
+			::placeholder { color: var(--text-muted); opacity: 0.75; }
 			@media (prefers-color-scheme: dark) {
-				:where(html) { --bg: #1d1a18; --text: rgba(255, 255, 255, 0.88); --brand: #ff9a5c; --brand-ink: #1d1a18; --brand-soft: #ff9a5c; }
+				:where(html) { --bg: #1d1a18; --text: rgba(255, 255, 255, 0.88); --brand: #ff9a5c; --brand-ink: #1d1a18; --text-muted: color-mix(in srgb, var(--brand) 40%, #a6a6a6); --brand-soft: #ff9a5c; }
 			}
 
 			[hidden] { display: none !important; }
@@ -91,7 +92,7 @@
 			.result { display: flex; align-items: center; gap: 0.8rem; padding: 0.8rem 0; }
 			.result + .result { border-top: 1px solid color-mix(in srgb, var(--brand) 30%, transparent); }
 			.result > div { flex: 1; min-width: 0; }
-			.result small { display: block; color: color-mix(in srgb, var(--text) 80%, transparent); font-size: 0.9rem; }
+			.result small { display: block; color: var(--text-muted); font-size: 0.9rem; }
 			.result output { display: block; font: 600 1.1rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 			.zone { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 1.2rem; }
 			.zone label { margin: 0; }
