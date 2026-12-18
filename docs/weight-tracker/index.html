@@ -145,10 +145,6 @@
 							<div><input id="weight" type="text" inputmode="decimal" autocomplete="off"><span id="weight-unit">kg</span></div>
 							<button type="button" id="plus" aria-label="More">+</button>
 						</div>
-						<div class="choices" role="radiogroup" aria-label="Unit">
-							<label><input type="radio" name="unit" value="kg"><span>kg</span></label>
-							<label><input type="radio" name="unit" value="lb"><span>lb</span></label>
-						</div>
 					</div>
 					<p class="live muted" id="live"></p>
 					<p class="goal-note muted" id="goal-note" hidden></p>
@@ -204,6 +200,12 @@
 					<div class="row"><button type="button" class="main" id="connect">Connect</button><button type="button" id="disconnect">Disconnect</button></div>
 					<p class="muted" id="connect-status" role="status"></p>
 
+					<h3>Weight unit</h3>
+					<div class="choices">
+						<label><input type="radio" name="unit" value="kg"><span>kg</span></label>
+						<label><input type="radio" name="unit" value="lb"><span>lb</span></label>
+					</div>
+
 					<h3>Height, for BMI</h3>
 					<div class="choices">
 						<label><input type="radio" name="height-unit" value="cm"><span>cm</span></label>
@@ -236,7 +238,7 @@
 					<h3 style="margin-top: 0">Weighing in</h3>
 					<p>Your last weight is filled in, so most days you just tap − or + and Save. Picking a day you've already logged opens it to change.</p>
 					<p>For numbers you can compare, weigh yourself at the same time each day, like first thing in the morning.</p>
-					<p>Switching between kg and lb converts the number. Your Sheet also gets every weight in kg.</p>
+					<p>Pick kg or lb in Settings. Switching converts everything, past weigh-ins included. Your Sheet also gets every weight in kg.</p>
 
 					<h3>The 7-day average</h3>
 					<p>Weight goes up and down a kilo or two from day to day with water and food. The line on the chart averages each day with the six before it, so it shows where you're really heading. Goal stats use it too.</p>
@@ -523,7 +525,6 @@ const B = (function () {
 		$('save').textContent = e ? 'Save changes' : 'Save';
 		$('delete').hidden = !e;
 		$('weight-unit').textContent = unit();
-		document.querySelector(`[name=unit][value=${unit()}]`).checked = true;
 		live();
 	}
 
@@ -558,11 +559,14 @@ const B = (function () {
 	document.querySelectorAll('[name=unit]').forEach(r => r.addEventListener('change', () => {
 		// Switching units converts what's in the box
 		if (value !== '') value = B.round(B.fromKg(B.toKg(value, unit()), r.value), 1);
+		// and the goal box in Settings
+		const g = B.num($('goal').value);
+		if (g !== '') $('goal').value = B.fmt(B.round(B.fromKg(B.toKg(g, unit()), r.value), 1));
 		D.settings.unit = r.value;
 		keep();
 		$('weight').value = B.fmt(value);
-		$('weight-unit').textContent = unit();
-		live();
+		$('weight-unit').textContent = $('goal-unit').textContent = unit();
+		renderAll();
 	}));
 
 	$('save').addEventListener('click', () => {
@@ -698,6 +702,7 @@ const B = (function () {
 		$('url').value = C.url;
 		$('key').value = C.key;
 		$('connect-status').textContent = connected() ? $('sync').textContent : '';
+		document.querySelector(`[name=unit][value=${unit()}]`).checked = true;
 		showHeight();
 		$('goal').value = D.profile.goal ? B.fmt(shown(D.profile.goal)) : '';
 		$('goal-unit').textContent = unit();
