@@ -8,7 +8,7 @@ main, folder: /docs). This README isn't on the website.
 `docs/index.html` is the Projects page, laid out like the Contact page, with a
 section for each group. Each group has a page listing what's in it.
 
-Each group's description is written once, in `docs/assets/groups.js`, which fills
+Each group's description is written once, in `docs/assets/js/groups.js`, which fills
 it in on the Projects page and at the top of the group's own page.
 
 | Group | Project | Folder |
@@ -23,8 +23,10 @@ it in on the Projects page and at the top of the group's own page.
 | Tools | [QR code maker](https://raiwet.ca/projects/tools/qr-code-maker/) | `docs/tools/qr-code-maker/` |
 | Tools | [Text cleaner](https://raiwet.ca/projects/tools/text-cleaner/) | `docs/tools/text-cleaner/` |
 
-Shared files are in `docs/assets/`, so pages two folders down link to
-`../../assets/`.
+Shared files are in `docs/assets/`, sorted by type like the other repos:
+`css/`, `js/` (including the QR code library and its licence), `gs/` (the
+Google Sheet script), and each project's icon in `svg/` and `png/`, named after
+its folder. Pages two folders down link to `../../assets/`.
 
 ## Adding a project
 
@@ -46,7 +48,7 @@ leave them out.
 ## Google Sheet
 
 The workout tracker, weight tracker and journal each save to a Google Sheet of
-their own, through the same `docs/assets/sheet-script.gs`, which you paste into
+their own, through the same `docs/assets/gs/sheet-script.gs`, which you paste into
 each Sheet's Apps Script (the steps are in each tool's Guide). Each keeps its own
 address and key on the device: the workout tracker in its settings, the others
 in localStorage as `weight-sheet` and `journal-sheet`.
@@ -58,19 +60,20 @@ Opened any other way (typed, shared, a home-screen icon), it has its own
 colours, name and icon, with no nav. The address is the same for both.
 
 - A tool's page is written as its own look. Its colours are at the top of its
-  `<style>`: one line for light, one for dark. Its icon is `icon.svg`, plus a
-  square 192 × 192 `icon.png` for home screens, both in its folder.
-- `docs/assets/look.js` adds the site's look. A new tool needs its
+  `<style>`: one line for light, one for dark. Its icon is
+  `docs/assets/svg/<folder name>.svg`, plus a square 192 × 192
+  `docs/assets/png/<folder name>.png` for home screens.
+- `docs/assets/js/look.js` adds the site's look. A new tool needs its
   `<script>` line above `<style>`, and `<nav class="nav" id="site-nav"
   data-logo></nav>` right before `<main>`. Copy them from another tool.
 
 The title is the tool's full name. Its icon goes right above, as
-`<img class="logo" src="icon.svg" alt="">`, and only shows in its own look.
+`<img class="logo" src="../../assets/svg/<folder name>.svg" alt="">`, and only shows in its own look.
 
-`docs/assets/scroll.css` styles the scroll bars and keeps pages from shifting
+`docs/assets/css/scroll.css` styles the scroll bars and keeps pages from shifting
 when one appears. A new tool needs its `<link>` line too.
 
-`docs/assets/tool.css` has shared styles for buttons, boxes, choices and the
+`docs/assets/css/tool.css` has shared styles for buttons, boxes, choices and the
 guide. The link cleaner, QR code maker and text cleaner use it; the two older
 tools have their own.
 

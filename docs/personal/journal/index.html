@@ -3,7 +3,7 @@
 	Journal: raiwet.ca/projects/personal/journal/
 	One entry a day with an optional title, emoji and rating, in the spirit of
 	Matthew Dicks' Homework for Life. Saves on the device first, then to its own
-	Google Sheet (../../assets/sheet-script.gs), in a tab called "Journal".
+	Google Sheet (../../assets/gs/sheet-script.gs), in a tab called "Journal".
 -->
 <html lang="en">
 	<head>
@@ -14,11 +14,11 @@
 		<title>Journal</title>
 		<meta name="description" content="A daily journal, saved to your own Google Sheet.">
 
-		<link rel="icon" type="image/png" sizes="192x192" href="icon.png">  <!-- home screens need a PNG -->
-		<link rel="icon" type="image/svg+xml" href="icon.svg">
-		<link rel="apple-touch-icon" href="icon.png">
-		<link rel="stylesheet" href="../../assets/scroll.css">
-		<link rel="stylesheet" href="../../assets/tool.css">
+		<link rel="icon" type="image/png" sizes="192x192" href="../../assets/png/journal.png">  <!-- home screens need a PNG -->
+		<link rel="icon" type="image/svg+xml" href="../../assets/svg/journal.svg">
+		<link rel="apple-touch-icon" href="../../assets/png/journal.png">
+		<link rel="stylesheet" href="../../assets/css/scroll.css">
+		<link rel="stylesheet" href="../../assets/css/tool.css">
 		<style>
 			/* The tool's own colours. look.js swaps in the site's when you come from raiwet.ca. */
 			:where(html) { --brand: #0e7c86; }
@@ -219,13 +219,13 @@
 			.top-places li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 1rem; border-radius: 16px; background: var(--pill-bg); }
 			.top-emojis li { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.9rem; border-radius: 20px; background: var(--pill-bg); font-weight: 600; }
 		</style>
-		<script src="../../assets/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
+		<script src="../../assets/js/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
 	</head>
 	<body>
 		<nav class="nav" id="site-nav" data-logo></nav>
 
 		<main class="tool">
-			<img class="logo" src="icon.svg" alt="">
+			<img class="logo" src="../../assets/svg/journal.svg" alt="">
 			<h1>Journal</h1>
 
 			<div class="choices views" role="radiogroup" aria-label="View">
@@ -1289,13 +1289,13 @@ const J = (function () {
 	$('copy-script').addEventListener('click', async () => {
 		const button = $('copy-script');
 		try {
-			const text = fetch('../../assets/sheet-script.gs').then(r => { if (!r.ok) throw new Error(); return r.text(); });
+			const text = fetch('../../assets/gs/sheet-script.gs').then(r => { if (!r.ok) throw new Error(); return r.text(); });
 			if (window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(t => new Blob([t], { type: 'text/plain' })) })]);
 			else await navigator.clipboard.writeText(await text);
 			button.textContent = 'Copied';
 		} catch (e) {
 			button.textContent = 'Couldn\u2019t copy';
-			open('../../assets/sheet-script.gs', '_blank', 'noopener');
+			open('../../assets/gs/sheet-script.gs', '_blank', 'noopener');
 		}
 		setTimeout(() => { button.textContent = 'Copy the script'; }, 2000);
 	});

@@ -8,7 +8,7 @@
 	the Content-Security-Policy below stops the page from making data requests.
 
 	Self-contained: save as docs/password-generator/index.html in the tools repo.
-	(Its icon.png and ../../assets/look.js are used when they're there.)
+	(Its icon in ../../assets/png and ../../assets/js/look.js are used when they're there.)
 
 	Addresses
 	  /projects/tools/password-generator/          the page
@@ -31,11 +31,11 @@
 		<title>Password generator</title>
 		<meta name="description" content="A password generator that runs entirely on your device.">
 
-		<link rel="icon" type="image/png" sizes="192x192" href="icon.png">  <!-- home screens need a PNG -->
-		<link rel="icon" type="image/svg+xml" href="icon.svg">
-		<link rel="apple-touch-icon" href="icon.png">
-		<link rel="stylesheet" href="../../assets/scroll.css">
-		<script src="../../assets/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
+		<link rel="icon" type="image/png" sizes="192x192" href="../../assets/png/password-generator.png">  <!-- home screens need a PNG -->
+		<link rel="icon" type="image/svg+xml" href="../../assets/svg/password-generator.svg">
+		<link rel="apple-touch-icon" href="../../assets/png/password-generator.png">
+		<link rel="stylesheet" href="../../assets/css/scroll.css">
+		<script src="../../assets/js/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
 
 		<style>
 			/* The tool's own look. look.js swaps in the site's when you come from raiwet.ca.
@@ -147,7 +147,7 @@
 			<nav class="nav" id="site-nav" data-logo></nav>
 
 			<main class="pw">
-				<img class="logo" src="icon.svg" alt="">
+				<img class="logo" src="../../assets/svg/password-generator.svg" alt="">
 				<h1>Password generator</h1>
 
 				<div class="pw-result" id="result"><div id="password"></div></div>

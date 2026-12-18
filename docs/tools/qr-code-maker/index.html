@@ -7,7 +7,7 @@
 	Everything happens on your device. What you type is never sent or saved, and
 	the Content-Security-Policy below stops the page from making data requests.
 
-	qrcode.js works out the pattern (MIT License, see qrcode-LICENSE.txt). The
+	qrcode.js works out the pattern (MIT License, see ../../assets/js/qrcode-LICENSE.txt). The
 	drawing is done here.
 -->
 <html lang="en">
@@ -18,11 +18,11 @@
 		<title>QR code maker</title>
 		<meta name="description" content="Make a QR code and save it as an SVG or PNG, right on your device.">
 
-		<link rel="icon" type="image/png" sizes="192x192" href="icon.png">  <!-- home screens need a PNG -->
-		<link rel="icon" type="image/svg+xml" href="icon.svg">
-		<link rel="apple-touch-icon" href="icon.png">
-		<link rel="stylesheet" href="../../assets/scroll.css">
-		<link rel="stylesheet" href="../../assets/tool.css">
+		<link rel="icon" type="image/png" sizes="192x192" href="../../assets/png/qr-code-maker.png">  <!-- home screens need a PNG -->
+		<link rel="icon" type="image/svg+xml" href="../../assets/svg/qr-code-maker.svg">
+		<link rel="apple-touch-icon" href="../../assets/png/qr-code-maker.png">
+		<link rel="stylesheet" href="../../assets/css/scroll.css">
+		<link rel="stylesheet" href="../../assets/css/tool.css">
 		<style>
 			/* The tool's own colours. look.js swaps in the site's when you come from raiwet.ca. */
 			:where(html) { --brand: #b3206e; }
@@ -46,13 +46,13 @@
 			.colours input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
 			.colours input[type="color"]::-webkit-color-swatch { border: 1px solid rgba(128, 128, 128, 0.5); border-radius: 8px; }
 		</style>
-		<script src="../../assets/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
+		<script src="../../assets/js/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
 	</head>
 	<body>
 		<nav class="nav" id="site-nav" data-logo></nav>
 
 		<main class="tool">
-			<img class="logo" src="icon.svg" alt="">
+			<img class="logo" src="../../assets/svg/qr-code-maker.svg" alt="">
 			<h1>QR code maker</h1>
 
 			<form id="form">
@@ -152,11 +152,11 @@
 				<h2>Privacy</h2>
 				<p>Everything happens on your device. What you type, including Wi-Fi passwords, is never sent or saved. Anyone who scans a Wi-Fi code can read the password.</p>
 				<h2>Credits</h2>
-				<p>Codes are worked out by <a href="https://github.com/kazuhikoarase/qrcode-generator" target="_blank" rel="noopener">QR Code Generator for JavaScript</a> by Kazuhiko Arase (<a href="qrcode-LICENSE.txt" target="_blank" rel="noopener">MIT License</a>). QR Code is a registered trademark of Denso Wave.</p>
+				<p>Codes are worked out by <a href="https://github.com/kazuhikoarase/qrcode-generator" target="_blank" rel="noopener">QR Code Generator for JavaScript</a> by Kazuhiko Arase (<a href="../../assets/js/qrcode-LICENSE.txt" target="_blank" rel="noopener">MIT License</a>). QR Code is a registered trademark of Denso Wave.</p>
 			</details>
 		</main>
 
-		<script src="qrcode.js"></script>  <!-- works out the pattern -->
+		<script src="../../assets/js/qrcode.js"></script>  <!-- works out the pattern -->
 		<script>
 // ═════════════════════════════════════════════
 // What goes in the code, and drawing it. Nothing in this part touches the page.
