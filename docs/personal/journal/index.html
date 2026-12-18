@@ -1206,13 +1206,13 @@ const J = (function () {
 
 	// ── A bubble above Settings until a Sheet is connected ──
 
+	// Closing it hides it until the page is opened again
+	let nudgeClosed = false;
 	function showNudge() {
-		let hidden = false;
-		try { hidden = sessionStorage.getItem('nudge:' + location.pathname) === '1'; } catch (e) {}
-		$('nudge').hidden = connected() || hidden;
+		$('nudge').hidden = connected() || nudgeClosed;
 	}
 	$('nudge-close').addEventListener('click', () => {
-		try { sessionStorage.setItem('nudge:' + location.pathname, '1'); } catch (e) {}
+		nudgeClosed = true;
 		$('nudge').hidden = true;
 	});
 	$('nudge-settings').addEventListener('click', () => $('open-settings').click());
