@@ -279,10 +279,13 @@ const Links = (function () {
 
 	function update() {
 		const r = Links.cleanText($('in').value), any = r.links.length > 0;
-		$('result').hidden = !any;
-		$('out').value = r.text;
+		// On a computer the Cleaned box stays put, greyed out until there's a link; on a phone it shows when needed
+		$('result').hidden = !any && !wide.matches;
+		$('out').value = any ? r.text : '';
+		$('copy').disabled = !any;
 		const single = r.links.length === 1 && r.text === r.links[0];
-		$('open').hidden = !single;
+		$('open').hidden = any && !single;
+		$('open').setAttribute('aria-disabled', String(!single));
 		if (single) $('open').href = r.text; else $('open').removeAttribute('href');
 
 		const notes = [];
@@ -294,6 +297,8 @@ const Links = (function () {
 		$('status').textContent = notes.join(' ');
 	}
 
+	const wide = matchMedia('(min-width: 960px)');
+	wide.addEventListener('change', update);
 	$('in').addEventListener('input', update);
 	$('clear').addEventListener('click', () => { $('in').value = ''; update(); $('in').focus(); });
 	$('paste').addEventListener('click', async () => {
@@ -314,6 +319,7 @@ const Links = (function () {
 		}
 		setTimeout(() => { $('copy').textContent = 'Copy'; }, 1500);
 	});
+	update();
 })();
 		</script>
 	</body>
