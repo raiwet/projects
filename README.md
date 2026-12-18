@@ -8,6 +8,9 @@ main, folder: /docs). This README isn't on the website.
 `docs/index.html` is the Projects page, laid out like the Contact page, with a
 section for each group. Each group has a page listing what's in it.
 
+Each group's description is written once, in `docs/assets/groups.js`, which fills
+it in on the Projects page and at the top of the group's own page.
+
 | Group | Project | Folder |
 |---|---|---|
 | Personal | [Journal](https://raiwet.ca/projects/personal/journal/) | `docs/personal/journal/` |

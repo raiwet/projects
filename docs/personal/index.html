@@ -31,7 +31,8 @@
 		<meta property="og:image:alt" content="Michael Raiwet logo">
 
 		<style>
-			.now h1 { margin-bottom: 2rem; }
+			.now h1 { margin-bottom: 0.3rem; }
+			.now .lede { margin: 0 0 2.5rem; color: var(--text-muted); font-size: 0.95rem; line-height: 1.6; }
 			.tool { position: relative; display: flex; align-items: flex-start; gap: 1.1rem; }
 			.tool img { flex: none; }
 			.tool h2 { margin-bottom: 0.3rem; }
@@ -49,6 +50,7 @@
 		<main class="now">
 			<a class="back" href="../"><svg class="fa fa-chevron-left" viewBox="0 0 320 512" aria-hidden="true"><path d="M9 233Q0 243 0 256Q0 269 9 279L201 471Q211 480 224 480Q237 480 247 471Q256 461 256 448Q256 435 247 425L77 256L247 87Q256 77 256 64Q256 51 247 41Q237 32 224 32Q211 32 201 41L9 233Z"/></svg>All projects</a>
 			<h1>Personal</h1>
+			<p class="lede" data-group="personal"></p>
 
 			<!-- One section per project, A to Z. -->
 			<section class="tool">
@@ -74,5 +76,6 @@
 			</section>
 		</main>
 		<footer class="container" id="site-footer"></footer>
+		<script src="../assets/groups.js"></script>
 	</body>
 </html>
