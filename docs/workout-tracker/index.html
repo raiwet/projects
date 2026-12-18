@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<!--
+	Workout tracker: raiwet.ca/tools/workout-tracker/
+	Logs workouts and charts progress. Saves on the device first, then to your
+	own Google Sheet through sheet-script.gs (setup is in the Guide).
+
+	The Sheet has a row per set, in a tab called "Sets", and the exercise list
+	in a tab called "Exercises".
+-->
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
+		<meta name="robots" content="noindex">
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+		<title>Workout tracker</title>
+		<meta name="description" content="Log workouts to your own Google Sheet and chart your progress.">
+
+		<link rel="icon" type="image/png" sizes="192x192" href="icon.png">  <!-- home screens need a PNG -->
+		<link rel="icon" type="image/svg+xml" href="icon.svg">
+		<link rel="apple-touch-icon" href="icon.png">
+		<link rel="stylesheet" href="../assets/scroll.css">
+		<link rel="stylesheet" href="../assets/tool.css">
+		<style>
+			/* The tool's own colours. look.js swaps in the site's when you come from raiwet.ca. */
+			:where(html) { --brand: #c8323c; }
+			@media (prefers-color-scheme: dark) { :where(html) { --brand: #ff7b84; } }
+			.tool .logo { margin-bottom: 1rem; }
+			.tool h1 { margin-bottom: 1.2rem; }
+			.tool input[type="date"] { box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 1.1rem; border: 2px solid var(--brand); border-radius: 24px; background: var(--bg); color: var(--text); font: inherit; font-size: 1rem; -webkit-appearance: none; appearance: none; }
+			.tool input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+			.tool input[type="number"] { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 1rem; border: 2px solid var(--brand); border-radius: 22px; background: var(--bg); color: var(--text); font: inherit; font-size: 1rem; }
+			.tool h2 { margin: 0 0 0.6rem; font-size: 1.15rem; }
+			.tool section > * + * { margin-top: 1rem; }
+
+			/* Log, History, Progress */
+			.views { display: grid; grid-template-columns: repeat(3, 1fr); }
+			.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; margin: 0.8rem 0 1.4rem; }
+			.bar .sync { flex: 1 1 12rem; margin: 0; font-size: 0.95rem; line-height: 1.4; }
+			.bar-buttons { display: flex; gap: 0.5rem; }
+			.tool .bar-buttons button { min-height: 40px; padding: 0.2rem 1rem; }
+
+			.editing { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.6rem 0.6rem 0.6rem 1.1rem; border-radius: 22px; background: var(--pill-bg); }
+			.tool .editing button { min-height: 38px; }
+			.hint { margin-top: 0.4rem !important; }
+
+			/* − number + */
+			.stepper { display: flex; align-items: center; min-width: 0; border: 2px solid var(--brand); border-radius: 24px; overflow: hidden; }
+			.tool .stepper button { flex: none; width: 40px; min-height: 42px; padding: 0; border: 0; border-radius: 0; font-size: 1.35rem; font-weight: 400; }
+			.tool .stepper input { flex: 1; width: 100%; min-width: 0; min-height: 42px; padding: 0; border: 0; border-radius: 0; background: none; text-align: center; }
+			.tool .stepper :focus-visible { outline-offset: -3px; }
+
+			.sets-head, .set { display: grid; grid-template-columns: 1.2rem 1fr 1fr 30px; gap: 0.5rem; align-items: center; }
+			.sets-head { margin-bottom: 0.4rem; font-weight: 600; }
+			.set + .set { margin-top: 0.5rem; }
+			.set .n { text-align: center; }
+			.tool .set .remove { width: 30px; min-height: 36px; padding: 0; border-color: transparent; font-size: 1.3rem; font-weight: 400; }
+			@media (max-width: 360px) { .tool .stepper button { width: 32px; } }
+
+			.units { display: flex; align-items: center; gap: 0.8rem; }
+			.tool .units .choices span { min-height: 36px; padding: 0 0.9rem; }
+			.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; }
+			.fields .units { margin-top: 0.5rem; }
+
+			/* Entries in a day */
+			.day + .day { margin-top: 1.6rem; }
+			.day-name { margin: 0 0 0.4rem; font-weight: 600; }
+			.entry { display: flex; align-items: center; gap: 0.8rem; padding: 0.7rem 0; border-top: 1px solid var(--pill-bg); }
+			.entry > div { flex: 1; min-width: 0; }
+			.entry b, .entry span { display: block; }
+			.entry span { overflow-wrap: anywhere; }
+			.tool .entry button { flex: none; min-height: 38px; padding: 0.2rem 0.9rem; font-weight: 400; }
+
+			.chart { min-height: 220px; }
+			.chart svg { display: block; overflow: visible; }
+			.chart text { fill: color-mix(in srgb, var(--text) 75%, transparent); font-size: 12px; }
+			.chart .grid { stroke: var(--pill-bg); }
+			.chart .line { fill: none; stroke: var(--brand); stroke-width: 2.5; stroke-linejoin: round; }
+			.chart circle { fill: var(--brand); }
+			.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.8rem; margin: 1rem 0 0; }
+			.stats div { padding: 0.7rem 1rem; border-radius: 16px; background: var(--pill-bg); }
+			.stats dt { font-size: 0.9rem !important; }
+			.stats dd { margin: 0; font-size: 1.1rem !important; font-weight: 600; }
+
+			/* Pop-ups */
+			dialog { box-sizing: border-box; width: min(36rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); padding: 0; border: 0; border-radius: 20px; background: var(--bg); color: var(--text); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
+			dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+			html:has(dialog[open]) { overflow: hidden; }
+			.dialog-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.2rem; background: var(--bg); border-bottom: 2px solid var(--pill-bg); }
+			.dialog-head h2 { margin: 0 !important; }
+			.tool .dialog-head button { min-height: 38px; }
+			.dialog-body { padding: 1.2rem 1.2rem 1.6rem; }
+			.dialog-body > * + * { margin-top: 1rem; }
+			.dialog-body h3 { margin: 1.6rem 0 0.4rem; font-size: 1.05rem; }
+			.dialog-body p, .dialog-body ol, .dialog-body ul { margin-top: 0.4rem; margin-bottom: 0.4rem; }
+			.dialog-body ol, .dialog-body ul { padding-left: 1.4rem; }
+			.dialog-body li + li { margin-top: 0.3rem; }
+			.dialog-body li::marker { color: var(--brand); }
+			.dialog-body code { font-size: 0.95em; overflow-wrap: anywhere; }
+			.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+			.pair > * { min-width: 0; }
+			@media (max-width: 560px) { .log-top { grid-template-columns: 1fr; } }
+			.list-item { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding: 0.35rem 0; border-top: 1px solid var(--pill-bg); }
+			.tool .list-item button { min-height: 34px; padding: 0.1rem 0.8rem; font-weight: 400; }
+		</style>
+		<script src="../assets/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
+	</head>
+	<body>
+		<nav class="nav" id="site-nav" data-logo></nav>
+
+		<main class="tool">
+			<img class="logo" src="icon.svg" alt="">
+			<h1>Workout tracker</h1>
+
+			<div class="choices views" role="radiogroup" aria-label="View">
+				<label><input type="radio" name="view" value="log" checked><span>Log</span></label>
+				<label><input type="radio" name="view" value="history"><span>History</span></label>
+				<label><input type="radio" name="view" value="progress"><span>Progress</span></label>
+			</div>
+			<div class="bar">
+				<p class="sync muted" id="sync" role="status"></p>
+				<div class="bar-buttons">
+					<button type="button" id="open-settings">Settings</button>
+					<button type="button" id="open-guide">Guide</button>
+				</div>
+			</div>
+
+			<!-- ── Log ─────────────────────────────── -->
+			<section id="view-log">
+				<div class="editing" id="editing" hidden>
+					<span>Editing <b id="editing-name"></b></span>
+					<button type="button" id="cancel-edit">Cancel</button>
+				</div>
+				<div class="pair log-top">
+					<div><label for="date">Date</label><input id="date" type="date"></div>
+					<div><label for="exercise">Exercise</label><select id="exercise"></select></div>
+				</div>
+				<p class="hint muted" id="last"></p>
+
+				<div id="entry" hidden>
+					<div id="weights">
+						<div class="units">
+							<span class="muted">Weights in</span>
+							<div class="choices">
+								<label><input type="radio" name="unit" value="kg"><span>kg</span></label>
+								<label><input type="radio" name="unit" value="lb"><span>lb</span></label>
+							</div>
+						</div>
+						<div class="sets-head" style="margin-top: 1rem"><span></span><span id="weight-head">Weight</span><span>Reps</span><span></span></div>
+						<div id="sets"></div>
+						<div class="row"><button type="button" id="add-set">Add a set</button></div>
+					</div>
+
+					<div class="fields" id="cardio">
+						<div><label for="duration">Time (minutes)</label><div class="stepper" data-field="duration"></div></div>
+						<div><label for="intensity">Intensity (1 to 10)</label><div class="stepper" data-field="intensity"></div></div>
+						<div>
+							<label for="distance">Distance (optional)</label><div class="stepper" data-field="distance"></div>
+							<div class="units choices">
+								<label><input type="radio" name="dist-unit" value="km"><span>km</span></label>
+								<label><input type="radio" name="dist-unit" value="mi"><span>mi</span></label>
+								<label><input type="radio" name="dist-unit" value="m"><span>m</span></label>
+							</div>
+						</div>
+					</div>
+
+					<div style="margin-top: 1rem"><label for="notes">Notes</label><textarea id="notes" rows="2"></textarea></div>
+					<div class="row">
+						<button type="button" class="main" id="save">Save</button>
+						<button type="button" id="delete" hidden>Delete</button>
+					</div>
+				</div>
+				<p class="status" id="status" role="status"></p>
+				<div id="day"></div>
+			</section>
+
+			<!-- ── History ─────────────────────────── -->
+			<section id="view-history" hidden>
+				<div><label for="h-exercise">Show</label><select id="h-exercise"></select></div>
+				<div id="history"></div>
+				<div class="row"><button type="button" id="more" hidden>Show more</button></div>
+			</section>
+
+			<!-- ── Progress ────────────────────────── -->
+			<section id="view-progress" hidden>
+				<div><label for="p-exercise">Exercise</label><select id="p-exercise"></select></div>
+				<div class="choices" id="p-metric"></div>
+				<div class="chart" id="chart"></div>
+				<dl class="stats" id="stats"></dl>
+			</section>
+
+			<!-- ── Settings ────────────────────────── -->
+			<dialog id="settings" aria-labelledby="settings-title">
+				<div class="dialog-head"><h2 id="settings-title">Settings</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<h3 style="margin-top: 0">Google Sheet</h3>
+					<p class="muted">Paste in the two things from setting up your Sheet. The Guide shows how.</p>
+					<div><label for="url">Script address</label><input id="url" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+					<div><label for="key">Key</label><input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+					<div class="row"><button type="button" class="main" id="connect">Connect</button><button type="button" id="disconnect">Disconnect</button></div>
+					<p class="muted" id="connect-status" role="status"></p>
+
+					<h3>Units</h3>
+					<fieldset>
+						<legend>New exercises and charts use</legend>
+						<div class="choices">
+							<label><input type="radio" name="default-unit" value="kg"><span>kg</span></label>
+							<label><input type="radio" name="default-unit" value="lb"><span>lb</span></label>
+						</div>
+					</fieldset>
+					<div class="pair">
+						<div><label for="step-kg">− and + change kg by</label><input id="step-kg" type="number" min="0.25" step="0.25" inputmode="decimal"></div>
+						<div><label for="step-lb">− and + change lb by</label><input id="step-lb" type="number" min="0.5" step="0.5" inputmode="decimal"></div>
+					</div>
+
+					<h3>Exercises</h3>
+					<div class="row" style="margin-top: 0"><button type="button" id="add-exercise">Add an exercise</button></div>
+					<div id="exercise-list"></div>
+
+					<h3>Backup</h3>
+					<p class="muted">Everything on this device, as a spreadsheet file.</p>
+					<div class="row"><button type="button" id="export">Download CSV</button></div>
+				</div>
+			</dialog>
+
+			<!-- ── New exercise ────────────────────── -->
+			<dialog id="new-exercise" aria-labelledby="new-title">
+				<div class="dialog-head"><h2 id="new-title">New exercise</h2><button type="button" data-close>Cancel</button></div>
+				<form class="dialog-body" id="new-form">
+					<div><label for="new-name">Name</label><input id="new-name" type="text" autocomplete="off" maxlength="40"></div>
+					<fieldset>
+						<legend>Type</legend>
+						<div class="choices">
+							<label><input type="radio" name="new-type" value="Weights" checked><span>Weights</span></label>
+							<label><input type="radio" name="new-type" value="Cardio"><span>Cardio</span></label>
+						</div>
+					</fieldset>
+					<p class="muted" id="new-status" role="status"></p>
+					<div class="row"><button class="main">Add</button></div>
+				</form>
+			</dialog>
+
+			<!-- ── Guide ───────────────────────────── -->
+			<dialog id="guide" aria-labelledby="guide-title">
+				<div class="dialog-head"><h2 id="guide-title">Guide</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<h3 style="margin-top: 0">Logging a workout</h3>
+					<ol>
+						<li>Pick the exercise. Your sets from last time are filled in.</li>
+						<li>Use − and + to change the weight or reps, or type them. Each set can be different.</li>
+						<li>Tap <b>Save</b>. Anything you saved for that day shows underneath, where you can edit it.</li>
+					</ol>
+					<p>The kg and lb choice is remembered for each exercise, so dumbbells can stay in pounds. Your Sheet also gets every weight in kg, so charts can mix them.</p>
+					<p>Leave a set's weight blank for bodyweight exercises.</p>
+
+					<h3>History and Progress</h3>
+					<p><b>History</b> lists past workouts, newest first. Tap Edit to change or delete one.</p>
+					<p><b>Progress</b> charts an exercise over time. For weights, <i>Heaviest</i> is your top set and <i>Total lifted</i> is weight × reps for every set that day.</p>
+
+					<h3>Saving</h3>
+					<p>Workouts save on this device right away, even with no signal, and go to your Google Sheet when you're online. The line under the buttons says if anything is waiting.</p>
+					<p>You can fix values in the Sheet itself, and they'll show up here next time it syncs. Add new workouts here, though, since each one needs an ID.</p>
+
+					<h3>Setting up your Google Sheet</h3>
+					<p>You only do this once. Other devices just need the address and key.</p>
+					<ol>
+						<li>Make a new Google Sheet, at <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a>. Give it any name.</li>
+						<li>Choose <b>Extensions → Apps Script</b>. Delete what's there and paste in the script. <button type="button" id="copy-script" style="display: inline-flex; min-height: 36px; margin-top: 0.4rem">Copy the script</button></li>
+						<li>Save (the disk icon). Pick <b>setup</b> in the list beside <b>Run</b>, then tap Run.</li>
+						<li>Google asks for permission. Choose your account, then <b>Advanced → Go to … (unsafe)</b> and <b>Allow</b>. It says unsafe because Google hasn't reviewed your own script.</li>
+						<li>The <b>Execution log</b> shows <code>Your key: …</code>. Copy the key.</li>
+						<li>Choose <b>Deploy → New deployment</b>. Click the gear and pick <b>Web app</b>. Set <b>Execute as</b> to Me and <b>Who has access</b> to Anyone, then Deploy.</li>
+						<li>Copy the <b>Web app</b> address. Paste it and the key into Settings, and tap Connect.</li>
+					</ol>
+					<p>"Anyone" lets this page reach the script, but nothing happens without your key. Keep the key private. If it ever gets out, run <b>newKey</b> the same way as setup.</p>
+					<p>If you change the script later, use <b>Deploy → Manage deployments</b>, edit, and pick a new version, so the address stays the same.</p>
+
+					<h3>Privacy</h3>
+					<p>Your workouts go only to your own Google Sheet, and are kept on this device so it works offline.</p>
+				</div>
+			</dialog>
+		</main>
+
+		<script>
+// ═════════════════════════════════════════════
+// Workouts as data: Sheet rows, summaries and progress. Nothing here touches the page.
+// ═════════════════════════════════════════════
+const W = (function () {
+	const KG_PER_LB = 0.45359237, KM = { km: 1, mi: 1.609344, m: 0.001 };
+	const SETS = 'Sets', EXERCISES = 'Exercises';
+
+	// The Sheet's columns, with their number formats ('@' is plain text)
+	const SET_COLUMNS = [
+		['Entry ID', '@'], ['Date', 'yyyy-mm-dd'], ['Exercise', '@'], ['Type', '@'], ['Set', '0'],
+		['Weight', 'General'], ['Unit', '@'], ['Weight (kg)', 'General'], ['Reps', '0'],
+		['Time (min)', 'General'], ['Distance', 'General'], ['Distance unit', '@'], ['Intensity', 'General'],
+		['Notes', '@'], ['Logged', '@'],
+	];
+	const EXERCISE_COLUMNS = [['Name', '@'], ['Type', '@'], ['Unit', '@']];
+
+	const STARTERS = ['Bench press', 'Bent-over rows', 'Bicep curls', 'Chest fly', 'Deadlifts', 'Goblet squats', 'Lateral raise',
+		'Overhead extensions', 'Overhead press', 'Pullovers', 'Side raise', 'Split squats', 'Wrist curl']
+		.map(name => ({ name, type: 'Weights', unit: '' }))
+		.concat([['Indoor cycling', 'km'], ['Jogging', 'km'], ['Swimming', 'm'], ['Walking', 'km']].map(([name, unit]) => ({ name, type: 'Cardio', unit })));
+
+	const num = v => {
+		const s = String(v === null || v === undefined ? '' : v).trim().replace(',', '.');
+		if (s === '') return '';
+		const n = Number(s);
+		return Number.isFinite(n) ? n : '';
+	};
+	const round = (n, places = 2) => Math.round(n * 10 ** places) / 10 ** places;
+	const fmt = n => n === '' ? '' : String(round(n, 2));
+	const kg = (weight, unit) => unit === 'lb' ? weight * KG_PER_LB : weight;
+	const inUnit = (weightKg, unit) => unit === 'lb' ? weightKg / KG_PER_LB : weightKg;
+
+	// ── To and from the Sheet ────────────────────
+
+	function rows(entry) {
+		return entry.sets.map((s, i) => {
+			const w = entry.type === 'Weights' ? s.weight : '', d = entry.type === 'Cardio' ? s.distance : '';
+			return [entry.id, entry.date, entry.exercise, entry.type, i + 1,
+				w, w === '' ? '' : s.unit, w === '' ? '' : round(kg(w, s.unit)), entry.type === 'Weights' ? s.reps : '',
+				entry.type === 'Cardio' ? s.duration : '', d, d === '' ? '' : s.distUnit, entry.type === 'Cardio' ? s.intensity : '',
+				i === 0 ? entry.notes : '', entry.logged];
+		});
+	}
+
+	function fromTable(table) {
+		const entries = {};
+		if (!table || !table.rows) return entries;
+		const at = {};
+		table.headers.forEach((name, i) => { at[name] = i; });
+		const get = (row, name) => at[name] === undefined ? '' : row[at[name]];
+		for (const row of table.rows) {
+			const id = String(get(row, 'Entry ID')).trim();
+			if (!id) continue;
+			const e = entries[id] || (entries[id] = {
+				id, date: String(get(row, 'Date')).slice(0, 10), exercise: String(get(row, 'Exercise')),
+				type: get(row, 'Type') === 'Cardio' ? 'Cardio' : 'Weights', notes: '', logged: String(get(row, 'Logged')), sets: [],
+			});
+			if (!e.notes && get(row, 'Notes') !== '') e.notes = String(get(row, 'Notes'));
+			const unit = get(row, 'Unit') === 'lb' ? 'lb' : 'kg', distUnit = String(get(row, 'Distance unit'));
+			e.sets.push({
+				n: num(get(row, 'Set')) || e.sets.length + 1,
+				weight: num(get(row, 'Weight')), unit, reps: num(get(row, 'Reps')),
+				duration: num(get(row, 'Time (min)')), intensity: num(get(row, 'Intensity')),
+				distance: num(get(row, 'Distance')), distUnit: KM[distUnit] ? distUnit : 'km',
+			});
+		}
+		for (const e of Object.values(entries)) {
+			e.sets.sort((a, b) => a.n - b.n);
+			e.sets.forEach(s => { delete s.n; });
+		}
+		return entries;
+	}
+
+	function exercisesFrom(table) {
+		if (!table || !table.rows) return [];
+		const i = name => table.headers.indexOf(name), seen = new Set(), list = [];
+		for (const row of table.rows) {
+			const name = String(row[i('Name')] === undefined ? '' : row[i('Name')]).trim();
+			if (!name || seen.has(name.toLowerCase())) continue;
+			seen.add(name.toLowerCase());
+			list.push({ name, type: row[i('Type')] === 'Cardio' ? 'Cardio' : 'Weights', unit: String(row[i('Unit')] || '') });
+		}
+		return list;
+	}
+
+	// ── Reading entries ──────────────────────────
+
+	const newestFirst = (a, b) => b.date.localeCompare(a.date) || String(b.logged).localeCompare(String(a.logged));
+	const sorted = entries => Object.values(entries).sort(newestFirst);
+	const latest = (entries, exercise, except) => sorted(entries).find(e => e.exercise === exercise && e.id !== except);
+
+	function summary(e) {
+		if (e.type === 'Cardio') {
+			const s = e.sets[0] || {};
+			return [s.duration !== '' && `${fmt(s.duration)} min`, s.distance !== '' && `${fmt(s.distance)} ${s.distUnit}`,
+				s.intensity !== '' && `intensity ${fmt(s.intensity)}`].filter(Boolean).join(' · ') || 'No details';
+		}
+		// Sets in a row that match are counted together: 3 × 10 at 20 kg
+		const groups = [];
+		for (const s of e.sets) {
+			const label = (s.reps === '' ? '? reps' : fmt(s.reps)) + (s.weight === '' ? '' : ` at ${fmt(s.weight)} ${s.unit}`);
+			const last = groups[groups.length - 1];
+			if (last && last.label === label) last.count++; else groups.push({ label, count: 1 });
+		}
+		return groups.map(g => `${g.count} × ${g.label}`).join(', ');
+	}
+
+	// ── Progress ─────────────────────────────────
+
+	const METRICS = {
+		Weights: [['heaviest', 'Heaviest'], ['total', 'Total lifted'], ['reps', 'Total reps']],
+		Cardio: [['duration', 'Time'], ['distance', 'Distance'], ['intensity', 'Intensity']],
+	};
+
+	// One value per day. unit: kg or lb for weights, km, mi or m for distance.
+	function series(entries, exercise, metric, unit) {
+		const days = {};
+		for (const e of Object.values(entries)) {
+			if (e.exercise !== exercise) continue;
+			const day = days[e.date] || (days[e.date] = []);
+			for (const s of e.sets) {
+				let v = '';
+				if (metric === 'heaviest' && s.weight !== '') v = inUnit(kg(s.weight, s.unit), unit);
+				if (metric === 'total' && s.weight !== '' && s.reps !== '') v = inUnit(kg(s.weight, s.unit), unit) * s.reps;
+				if (metric === 'reps' && s.reps !== '') v = s.reps;
+				if (metric === 'duration' && s.duration !== '') v = s.duration;
+				if (metric === 'distance' && s.distance !== '') v = s.distance * KM[s.distUnit] / KM[unit];
+				if (metric === 'intensity' && s.intensity !== '') v = s.intensity;
+				if (v !== '') day.push(v);
+			}
+		}
+		const sum = v => v.reduce((a, b) => a + b, 0);
+		const combine = metric === 'heaviest' ? v => Math.max(...v) : metric === 'intensity' ? v => sum(v) / v.length : sum;
+		return Object.keys(days).filter(d => days[d].length).sort().map(date => ({ date, value: round(combine(days[date])) }));
+	}
+
+	// A line chart, drawn at the size it will show
+	function chart(points, width, label) {
+		const height = 220, left = 46, right = 12, top = 12, bottom = 28;
+		const time = d => new Date(d + 'T12:00').getTime();
+		const t0 = time(points[0].date), t1 = time(points[points.length - 1].date);
+		let lo = Math.min(...points.map(p => p.value)), hi = Math.max(...points.map(p => p.value));
+		if (lo === hi) { lo -= Math.max(1, lo * 0.1); hi += Math.max(1, hi * 0.1); }
+		const pad = (hi - lo) * 0.08;
+		lo = Math.max(0, lo - pad); hi += pad;
+		const x = d => t1 === t0 ? (left + width - right) / 2 : left + (time(d) - t0) / (t1 - t0) * (width - left - right);
+		const y = v => top + (hi - v) / (hi - lo) * (height - top - bottom);
+		const short = d => new Date(d + 'T12:00').toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
+		const ticks = [hi, (hi + lo) / 2, lo].map(v => `<line class="grid" x1="${left}" x2="${width - right}" y1="${y(v)}" y2="${y(v)}"/><text x="${left - 8}" y="${y(v) + 4}" text-anchor="end">${fmt(round(v, v < 10 ? 1 : 0))}</text>`).join('');
+		const line = points.length > 1 ? `<polyline class="line" points="${points.map(p => `${x(p.date)},${y(p.value)}`).join(' ')}"/>` : '';
+		const dots = points.map(p => `<circle cx="${x(p.date)}" cy="${y(p.value)}" r="${points.length > 40 ? 2.5 : 4}"><title>${short(p.date)}: ${fmt(p.value)} ${label}</title></circle>`).join('');
+		const dates = `<text x="${left}" y="${height - 6}">${short(points[0].date)}</text>` + (points.length > 1 ? `<text x="${width - right}" y="${height - 6}" text-anchor="end">${short(points[points.length - 1].date)}</text>` : '');
+		return `<svg width="${width}" height="${height}" role="img" aria-label="Chart">${ticks}${line}${dots}${dates}</svg>`;
+	}
+
+	return { SETS, EXERCISES, SET_COLUMNS, EXERCISE_COLUMNS, STARTERS, METRICS, num, round, fmt, rows, fromTable, exercisesFrom, sorted, latest, summary, series, chart };
+})();
+		</script>
+
+		<script>
+(function () {
+	const $ = id => document.getElementById(id);
+	const STORE = 'workout-tracker';
+	const today = () => new Date().toLocaleDateString('en-CA');  // 2026-12-17
+	const niceDate = d => new Date(d + 'T12:00').toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric', year: d.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' });
+	const uuid = () => crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+	const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+	// ── What's kept on this device ───────────────
+	// entries: every workout. queue: changes the Sheet hasn't got yet.
+
+	let D;
+	try { D = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
+	D = Object.assign({ entries: {}, exercises: W.STARTERS.slice(), queue: [], lastSync: 0 }, D || {});
+	D.settings = Object.assign({ url: '', key: '', unit: 'kg', stepKg: 2.5, stepLb: 5 }, D.settings || {});
+	const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(D)); } catch (e) { say('This device is out of room, so this wasn\u2019t saved.'); } };
+
+	function queue(op) {
+		// A newer change to the same thing replaces the older one
+		D.queue = D.queue.filter(o => !(o.type === 'exercises' && op.type === 'exercises') && !(o.id && o.id === op.id));
+		D.queue.push(op);
+		keep();
+	}
+
+	// ── Syncing with the Sheet ───────────────────
+
+	let syncing = false, again = false, problem = '';
+	const connected = () => !!(D.settings.url && D.settings.key);
+
+	function toSheet(op) {
+		const headers = cols => cols.map(c => c[0]), formats = cols => cols.map(c => c[1]);
+		if (op.type === 'save') return D.entries[op.id] && { action: 'save', table: W.SETS, headers: headers(W.SET_COLUMNS), formats: formats(W.SET_COLUMNS), rows: W.rows(D.entries[op.id]) };
+		if (op.type === 'delete') return { action: 'delete', table: W.SETS, id: 'Entry ID', ids: [op.id] };
+		if (op.type === 'exercises') return { action: 'replace', table: W.EXERCISES, headers: headers(W.EXERCISE_COLUMNS), formats: formats(W.EXERCISE_COLUMNS), rows: D.exercises.map(e => [e.name, e.type, e.unit]) };
+	}
+
+	async function sync() {
+		if (!connected()) return showSync();
+		if (syncing) { again = true; return; }
+		syncing = true;
+		problem = '';
+		showSync();
+		const sent = D.queue.slice();
+		try {
+			const answer = await fetch(D.settings.url, {
+				method: 'POST',  // sent as plain text, which Google's servers accept from any site
+				body: JSON.stringify({ key: D.settings.key, ops: sent.map(toSheet).filter(Boolean), pull: [W.SETS, W.EXERCISES] }),
+			}).then(r => r.json());
+			if (!answer.ok) throw new Error(answer.error === 'key' ? 'key' : 'sheet: ' + answer.error);
+			D.queue = D.queue.filter(op => !sent.includes(op));
+			// What the Sheet has, with any changes made while this was happening on top
+			const fresh = W.fromTable(answer.tables[W.SETS]);
+			for (const op of D.queue) {
+				if (op.type === 'save' && D.entries[op.id]) fresh[op.id] = D.entries[op.id];
+				if (op.type === 'delete') delete fresh[op.id];
+			}
+			D.entries = fresh;
+			const list = W.exercisesFrom(answer.tables[W.EXERCISES]);
+			if (list.length && !D.queue.some(op => op.type === 'exercises')) D.exercises = list;
+			else if (!list.length) { queue({ type: 'exercises' }); again = true; }
+			D.lastSync = Date.now();
+			keep();
+			renderAll();
+		} catch (err) {
+			problem = err.message === 'key' ? 'key' : !navigator.onLine || err instanceof TypeError ? 'offline' : err.message;
+		} finally {
+			syncing = false;
+			showSync();
+			if (again) { again = false; sync(); }
+		}
+	}
+
+	function showSync() {
+		const waiting = D.queue.length, changes = waiting === 1 ? '1 change' : `${waiting} changes`;
+		let text;
+		if (!connected()) text = 'Saved on this device only. Connect a Google Sheet in Settings.';
+		else if (syncing) text = 'Syncing…';
+		else if (problem === 'key') text = 'Your Sheet says the key is wrong. Check it in Settings.';
+		else if (problem === 'offline') text = waiting ? `Offline. ${changes} will sync when you're back online.` : 'Offline. Showing what\u2019s on this device.';
+		else if (problem) text = `Couldn't sync: ${problem}.`;
+		else text = waiting ? `${changes} waiting to sync.` : 'Synced with your Sheet.';
+		$('sync').textContent = text;
+	}
+
+	// ── Views ────────────────────────────────────
+
+	const view = () => document.querySelector('[name=view]:checked').value;
+	function showView() {
+		for (const v of ['log', 'history', 'progress']) $('view-' + v).hidden = view() !== v;
+		if (view() === 'history') renderHistory();
+		if (view() === 'progress') renderProgress();
+	}
+	document.querySelectorAll('[name=view]').forEach(r => r.addEventListener('change', showView));
+
+	const exercise = name => D.exercises.find(e => e.name === name);
+	const byName = (a, b) => a.name.localeCompare(b.name);
+	function fillSelect(select, groups, first) {
+		const was = select.value;
+		select.replaceChildren(...(first ? [el('option', { value: '', textContent: first })] : []));
+		for (const [label, names] of groups) {
+			if (!names.length) continue;
+			const g = el('optgroup', { label });
+			names.forEach(n => g.append(el('option', { value: n, textContent: n })));
+			select.append(g);
+		}
+		select.value = [...select.options].some(o => o.value === was) ? was : select.options[0] ? select.options[0].value : '';
+	}
+
+	// ── Log ──────────────────────────────────────
+
+	let form = null;  // the workout being filled in
+	let editing = null;
+
+	function renderPicker() {
+		const of = type => D.exercises.filter(e => e.type === type).sort(byName).map(e => e.name);
+		fillSelect($('exercise'), [['Weights', of('Weights')], ['Cardio', of('Cardio')], ['', ['New exercise…']]], 'Pick an exercise');
+		$('exercise').lastElementChild.lastElementChild.value = '+new';
+		if (form && !exercise(form.exercise) && !editing) clearForm();
+		else if (form) $('exercise').value = form.exercise;
+	}
+
+	// Starts a workout with your sets from last time
+	function start(name, from) {
+		const ex = exercise(name), type = from ? from.type : ex ? ex.type : 'Weights';
+		const last = from || W.latest(D.entries, name, editing);
+		const copy = s => ({ weight: s.weight, unit: s.unit, reps: s.reps, duration: s.duration, intensity: s.intensity, distance: s.distance, distUnit: s.distUnit });
+		let sets = last && last.sets.length ? last.sets.map(copy) : [];
+		if (type === 'Cardio') sets = [sets[0] || { duration: '', intensity: '', distance: '', distUnit: (ex && ex.unit) || 'km' }];
+		if (type === 'Weights' && !sets.length) sets = [{ weight: '', unit: (ex && ex.unit) || D.settings.unit, reps: '' }];
+		form = { exercise: name, type, sets, notes: from ? from.notes : '', unit: sets[0].unit || D.settings.unit, distUnit: sets[0].distUnit || 'km' };
+		$('last').textContent = from ? '' : last ? `Last time, ${niceDate(last.date)}: ${W.summary(last)}` : 'First time logging this one.';
+		renderForm();
+	}
+
+	function clearForm() {
+		form = null;
+		editing = null;
+		$('exercise').value = '';
+		$('last').textContent = '';
+		renderForm();
+	}
+
+	const STEPS = { reps: 1, duration: 1, intensity: 1, distance: { km: 0.5, mi: 0.25, m: 50 } };
+	function step(field) {
+		if (field === 'weight') return +(form.unit === 'lb' ? D.settings.stepLb : D.settings.stepKg) || 1;
+		return field === 'distance' ? STEPS.distance[form.distUnit] : STEPS[field];
+	}
+
+	// − input + , tied to a value in the form
+	function stepper(box, field, read, write, id, label) {
+		const input = el('input', { type: 'text', inputMode: field === 'reps' || field === 'intensity' ? 'numeric' : 'decimal', value: W.fmt(read()), autocomplete: 'off' });
+		if (id) input.id = id;
+		input.setAttribute('aria-label', label);
+		const bump = sign => {
+			const now = W.num(input.value), by = step(field);
+			let next = now === '' ? (sign > 0 ? (field === 'intensity' ? 5 : by) : 0) : W.round(now + sign * by, 3);
+			next = Math.max(field === 'intensity' ? 1 : 0, Math.min(field === 'intensity' ? 10 : Infinity, next));
+			input.value = W.fmt(next);
+			write(next);
+		};
+		const minus = el('button', { type: 'button', textContent: '−' }), plus = el('button', { type: 'button', textContent: '+' });
+		minus.setAttribute('aria-label', 'Less ' + label);
+		plus.setAttribute('aria-label', 'More ' + label);
+		minus.addEventListener('click', () => bump(-1));
+		plus.addEventListener('click', () => bump(1));
+		input.addEventListener('input', () => write(W.num(input.value)));
+		input.addEventListener('focus', () => input.select());
+		box.replaceChildren(minus, input, plus);
+	}
+
+	function renderForm() {
+		$('entry').hidden = !form;
+		$('editing').hidden = !editing;
+		$('delete').hidden = !editing;
+		$('save').textContent = editing ? 'Save changes' : 'Save';
+		if (!form) return renderDay();
+		$('weights').hidden = form.type !== 'Weights';
+		$('cardio').hidden = form.type !== 'Cardio';
+		$('notes').value = form.notes;
+		if (form.type === 'Weights') {
+			document.querySelector(`[name=unit][value=${form.unit}]`).checked = true;
+			$('weight-head').textContent = `Weight (${form.unit})`;
+			$('sets').replaceChildren(...form.sets.map((s, i) => {
+				const w = el('div', { className: 'stepper' }), r = el('div', { className: 'stepper' });
+				stepper(w, 'weight', () => s.weight, v => { s.weight = v; }, null, `weight, set ${i + 1}`);
+				stepper(r, 'reps', () => s.reps, v => { s.reps = v; }, null, `reps, set ${i + 1}`);
+				const remove = el('button', { type: 'button', className: 'remove', textContent: '×' });
+				remove.setAttribute('aria-label', `Remove set ${i + 1}`);
+				remove.addEventListener('click', () => {
+					if (form.sets.length > 1) form.sets.splice(i, 1); else Object.assign(s, { weight: '', reps: '' });
+					renderForm();
+				});
+				return el('div', { className: 'set' }, el('span', { className: 'n muted', textContent: i + 1 }), w, r, remove);
+			}));
+		} else {
+			const s = form.sets[0];
+			document.querySelector(`[name=dist-unit][value=${form.distUnit}]`).checked = true;
+			for (const [field, label] of [['duration', 'time in minutes'], ['intensity', 'intensity'], ['distance', 'distance']]) {
+				stepper(document.querySelector(`#cardio [data-field=${field}]`), field, () => s[field], v => { s[field] = v; }, field, label);
+			}
+		}
+		renderDay();
+	}
+
+	$('exercise').addEventListener('change', () => {
+		const v = $('exercise').value;
+		if (v === '+new') { $('exercise').value = form ? form.exercise : ''; return openNew(); }
+		if (!v) return clearForm();
+		start(v);
+	});
+	document.querySelectorAll('[name=unit]').forEach(r => r.addEventListener('change', () => {
+		form.unit = r.value;  // the numbers stay: they're what's on your weights
+		form.sets.forEach(s => { s.unit = r.value; });
+		$('weight-head').textContent = `Weight (${form.unit})`;
+	}));
+	document.querySelectorAll('[name=dist-unit]').forEach(r => r.addEventListener('change', () => { form.distUnit = r.value; form.sets[0].distUnit = r.value; }));
+	$('notes').addEventListener('input', () => { form.notes = $('notes').value; });
+	$('add-set').addEventListener('click', () => {
+		const last = form.sets[form.sets.length - 1];
+		form.sets.push({ weight: last.weight, unit: form.unit, reps: last.reps });
+		renderForm();
+		const inputs = $('sets').querySelectorAll('input');
+		inputs[inputs.length - 2].focus();
+	});
+
+	function say(text) { $('status').textContent = text; }
+
+	$('save').addEventListener('click', () => {
+		if (!form) return;
+		let sets;
+		if (form.type === 'Weights') {
+			sets = form.sets.filter(s => s.weight !== '' || s.reps !== '').map(s => ({ weight: s.weight, unit: form.unit, reps: s.reps }));
+			if (!sets.length) return say('Fill in at least one set first.');
+		} else {
+			const s = form.sets[0];
+			if (s.duration === '' && s.distance === '') return say('Fill in the time or distance first.');
+			sets = [{ duration: s.duration, intensity: s.intensity, distance: s.distance, distUnit: form.distUnit }];
+		}
+		const old = editing && D.entries[editing];
+		const entry = { id: editing || uuid(), date: $('date').value || today(), exercise: form.exercise, type: form.type, notes: form.notes.trim(), logged: old ? old.logged : new Date().toISOString(), sets };
+		D.entries[entry.id] = entry;
+		queue({ type: 'save', id: entry.id });
+		say(`${old ? 'Updated' : 'Saved'} ${entry.exercise}.`);
+		clearForm();
+		sync();
+	});
+
+	function edit(id) {
+		const e = D.entries[id];
+		if (!e) return;
+		editing = id;
+		document.querySelector('[name=view][value=log]').checked = true;
+		showView();
+		$('date').value = e.date;
+		if (!exercise(e.exercise)) D.exercises.push({ name: e.exercise, type: e.type, unit: '' }), renderPicker();
+		$('exercise').value = e.exercise;
+		$('editing-name').textContent = `${e.exercise}, ${niceDate(e.date)}`;
+		say('');
+		start(e.exercise, e);
+		scrollTo({ top: 0, behavior: 'smooth' });
+	}
+
+	$('cancel-edit').addEventListener('click', () => { clearForm(); say(''); });
+	$('delete').addEventListener('click', () => {
+		const e = D.entries[editing];
+		if (!e || !confirm(`Delete ${e.exercise} from ${niceDate(e.date)}?`)) return;
+		delete D.entries[editing];
+		queue({ type: 'delete', id: editing });
+		say(`Deleted ${e.exercise}.`);
+		clearForm();
+		sync();
+	});
+
+	// A day's workouts, each with an Edit button
+	function dayBlock(date, entries, heading) {
+		return el('div', { className: 'day' },
+			el('p', { className: 'day-name', textContent: heading || niceDate(date) }),
+			...entries.map(e => {
+				const button = el('button', { type: 'button', textContent: 'Edit' });
+				button.setAttribute('aria-label', `Edit ${e.exercise}`);
+				button.addEventListener('click', () => edit(e.id));
+				return el('div', { className: 'entry' },
+					el('div', {}, el('b', { textContent: e.exercise }), el('span', { className: 'muted', textContent: W.summary(e) }), ...(e.notes ? [el('span', { className: 'muted', textContent: e.notes })] : [])),
+					button);
+			}));
+	}
+
+	function renderDay() {
+		const date = $('date').value || today();
+		const list = W.sorted(D.entries).filter(e => e.date === date).reverse();  // in the order you did them
+		$('day').replaceChildren(...(list.length ? [dayBlock(date, list, date === today() ? 'Today so far' : `Saved for ${niceDate(date)}`)] : []));
+	}
+	$('date').addEventListener('change', () => { if (form && !editing) start(form.exercise); renderDay(); });
+
+	// ── History ──────────────────────────────────
+
+	let shown = 15;
+	function renderHistory() {
+		const names = [...new Set(Object.values(D.entries).map(e => e.exercise))].sort((a, b) => a.localeCompare(b));
+		fillSelect($('h-exercise'), [['', names]], 'All exercises');
+		const pick = $('h-exercise').value, byDate = new Map();
+		for (const e of W.sorted(D.entries)) {
+			if (pick && e.exercise !== pick) continue;
+			if (!byDate.has(e.date)) byDate.set(e.date, []);
+			byDate.get(e.date).push(e);
+		}
+		const dates = [...byDate.keys()];
+		$('history').replaceChildren(...(dates.length ? dates.slice(0, shown).map(d => dayBlock(d, byDate.get(d).reverse())) : [el('p', { className: 'muted', textContent: 'Nothing logged yet.' })]));
+		$('more').hidden = dates.length <= shown;
+	}
+	$('h-exercise').addEventListener('change', () => { shown = 15; renderHistory(); });
+	$('more').addEventListener('click', () => { shown += 15; renderHistory(); });
+
+	// ── Progress ─────────────────────────────────
+
+	let metric = {};
+	function renderProgress() {
+		const done = [...new Set(Object.values(D.entries).map(e => e.exercise))];
+		const of = type => done.filter(n => (W.latest(D.entries, n) || {}).type === type).sort((a, b) => a.localeCompare(b));
+		fillSelect($('p-exercise'), [['Weights', of('Weights')], ['Cardio', of('Cardio')]]);
+		const name = $('p-exercise').value;
+		if (!name) {
+			$('p-metric').replaceChildren();
+			$('stats').replaceChildren();
+			$('chart').replaceChildren(el('p', { className: 'muted', textContent: 'Log a workout to see your progress here.' }));
+			return;
+		}
+		const last = W.latest(D.entries, name), type = last.type, options = W.METRICS[type];
+		const chosen = metric[type] && options.some(o => o[0] === metric[type]) ? metric[type] : options[0][0];
+		$('p-metric').replaceChildren(...options.map(([value, label]) => {
+			const input = el('input', { type: 'radio', name: 'metric', value, checked: value === chosen });
+			input.addEventListener('change', () => { metric[type] = value; renderProgress(); });
+			return el('label', {}, input, el('span', { textContent: label }));
+		}));
+		const unit = chosen === 'distance' ? last.sets[0].distUnit : D.settings.unit;
+		const label = { heaviest: unit, total: unit, reps: 'reps', duration: 'min', distance: unit, intensity: '' }[chosen];
+		const points = W.series(D.entries, name, chosen, unit);
+		if (!points.length) {
+			$('chart').replaceChildren(el('p', { className: 'muted', textContent: 'No numbers for this yet.' }));
+			$('stats').replaceChildren();
+			return;
+		}
+		$('chart').innerHTML = W.chart(points, $('chart').clientWidth || 600, label);  // only numbers and dates go in
+		const best = points.reduce((a, b) => (b.value >= a.value ? b : a)), first = points[0], end = points[points.length - 1];
+		const value = p => `${W.fmt(p.value)}${label ? ' ' + label : ''}`, change = W.round(end.value - first.value);
+		$('stats').replaceChildren(...[
+			['Latest', value(end), niceDate(end.date)], ['Best', value(best), niceDate(best.date)],
+			['Days logged', String(points.length), `since ${niceDate(first.date)}`], ['Change', `${change > 0 ? '+' : ''}${W.fmt(change)}${label ? ' ' + label : ''}`, 'first to latest'],
+		].map(([t, v, s]) => el('div', {}, el('dt', { textContent: t }), el('dd', { textContent: v }), el('span', { className: 'muted', textContent: s }))));
+	}
+	$('p-exercise').addEventListener('change', renderProgress);
+	let resized;
+	addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { if (view() === 'progress') renderProgress(); }, 150); });
+
+	// ── Pop-ups ──────────────────────────────────
+
+	document.querySelectorAll('dialog').forEach(d => {
+		d.querySelector('[data-close]').addEventListener('click', () => d.close());
+		d.addEventListener('click', e => { if (e.target === d) d.close(); });  // tapping outside
+	});
+	$('open-guide').addEventListener('click', () => $('guide').showModal());
+
+	function openSettings() {
+		$('url').value = D.settings.url;
+		$('key').value = D.settings.key;
+		document.querySelector(`[name=default-unit][value=${D.settings.unit}]`).checked = true;
+		$('step-kg').value = D.settings.stepKg;
+		$('step-lb').value = D.settings.stepLb;
+		$('connect-status').textContent = connected() ? $('sync').textContent : '';
+		renderExerciseList();
+		$('settings').showModal();
+	}
+	$('open-settings').addEventListener('click', openSettings);
+
+	$('connect').addEventListener('click', async () => {
+		const url = $('url').value.trim(), key = $('key').value.trim();
+		if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) {
+			$('connect-status').textContent = 'That address doesn\u2019t look right. It starts with https://script.google.com/macros/s/ and ends with /exec.';
+			return;
+		}
+		if (!key) { $('connect-status').textContent = 'Paste in the key too.'; return; }
+		Object.assign(D.settings, { url, key });
+		keep();
+		$('connect-status').textContent = 'Connecting…';
+		await sync();
+		$('connect-status').textContent = problem ? $('sync').textContent : 'Connected. Your workouts are syncing with your Sheet.';
+	});
+	$('disconnect').addEventListener('click', () => {
+		Object.assign(D.settings, { url: '', key: '' });
+		keep();
+		$('url').value = $('key').value = '';
+		problem = '';
+		$('connect-status').textContent = 'Disconnected. Your workouts stay on this device and in your Sheet.';
+		showSync();
+	});
+	document.querySelectorAll('[name=default-unit]').forEach(r => r.addEventListener('change', () => { D.settings.unit = r.value; keep(); }));
+	for (const [id, key] of [['step-kg', 'stepKg'], ['step-lb', 'stepLb']]) {
+		$(id).addEventListener('change', () => { const v = W.num($(id).value); if (v > 0) { D.settings[key] = v; keep(); } else $(id).value = D.settings[key]; });
+	}
+
+	function renderExerciseList() {
+		$('exercise-list').replaceChildren(...['Weights', 'Cardio'].flatMap(type => D.exercises.filter(e => e.type === type).sort(byName).map(e => {
+			const remove = el('button', { type: 'button', textContent: 'Remove' });
+			remove.setAttribute('aria-label', `Remove ${e.name}`);
+			remove.addEventListener('click', () => {
+				if (!confirm(`Remove ${e.name} from the list? Its history stays.`)) return;
+				D.exercises = D.exercises.filter(x => x !== e);
+				queue({ type: 'exercises' });
+				renderExerciseList();
+				renderPicker();
+				sync();
+			});
+			return el('div', { className: 'list-item' }, el('span', {}, e.name + ' ', el('span', { className: 'muted', textContent: type })), remove);
+		})));
+	}
+
+	let addFromPicker = false;
+	function openNew(fromSettings) {
+		addFromPicker = !fromSettings;
+		$('new-name').value = '';
+		$('new-status').textContent = '';
+		$('new-exercise').showModal();
+		$('new-name').focus();
+	}
+	$('add-exercise').addEventListener('click', () => openNew(true));
+	$('new-form').addEventListener('submit', e => {
+		e.preventDefault();
+		const name = $('new-name').value.trim().replace(/\s+/g, ' '), type = document.querySelector('[name=new-type]:checked').value;
+		if (!name) return void ($('new-status').textContent = 'Give it a name first.');
+		if (D.exercises.some(x => x.name.toLowerCase() === name.toLowerCase())) return void ($('new-status').textContent = 'That one\u2019s already in the list.');
+		D.exercises.push({ name, type, unit: type === 'Cardio' ? 'km' : '' });
+		queue({ type: 'exercises' });
+		$('new-exercise').close();
+		renderPicker();
+		renderExerciseList();
+		if (addFromPicker) { editing = null; $('exercise').value = name; start(name); }
+		sync();
+	});
+
+	$('copy-script').addEventListener('click', async () => {
+		const button = $('copy-script');
+		try {
+			const text = fetch('sheet-script.gs').then(r => { if (!r.ok) throw new Error(); return r.text(); });
+			// Safari needs the copy to start right at the tap, so it's given the download to wait for
+			if (window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(t => new Blob([t], { type: 'text/plain' })) })]);
+			else await navigator.clipboard.writeText(await text);
+			button.textContent = 'Copied';
+		} catch (e) {
+			button.textContent = 'Couldn\u2019t copy';
+			open('sheet-script.gs', '_blank', 'noopener');
+		}
+		setTimeout(() => { button.textContent = 'Copy the script'; }, 2000);
+	});
+
+	$('export').addEventListener('click', () => {
+		const cell = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+		const lines = [W.SET_COLUMNS.map(c => c[0])].concat(W.sorted(D.entries).reverse().flatMap(W.rows));
+		const link = el('a', { href: URL.createObjectURL(new Blob([lines.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' })), download: `workouts-${today()}.csv` });
+		link.click();
+		setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+	});
+
+	// ── Starting up ──────────────────────────────
+
+	function renderAll() {
+		renderPicker();
+		if (form && !editing) $('exercise').value = form.exercise;
+		renderDay();
+		if (view() === 'history') renderHistory();
+		if (view() === 'progress') renderProgress();
+	}
+
+	$('date').value = today();
+	renderAll();
+	renderForm();
+	showSync();
+	sync();
+	addEventListener('online', sync);
+	document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - D.lastSync > 60000) sync(); });
+})();
+		</script>
+	</body>
+</html>

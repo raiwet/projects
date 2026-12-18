@@ -12,6 +12,7 @@ main, folder: /docs). This README isn't on the website.
 | [Password generator](https://raiwet.ca/tools/password-generator/) | `docs/password-generator/` |
 | [QR code maker](https://raiwet.ca/tools/qr-code-maker/) | `docs/qr-code-maker/` |
 | [Text cleaner](https://raiwet.ca/tools/text-cleaner/) | `docs/text-cleaner/` |
+| [Workout tracker](https://raiwet.ca/tools/workout-tracker/) | `docs/workout-tracker/` |
 
 ## Adding a tool
 
@@ -19,6 +20,13 @@ main, folder: /docs). This README isn't on the website.
    its address: `docs/my-tool/` becomes raiwet.ca/tools/my-tool/.
 2. Add it to the list in `docs/index.html` by copying a `<section>`.
 3. Add it to the table above.
+
+## Google Sheet
+
+The workout tracker saves to a Google Sheet through
+`docs/workout-tracker/sheet-script.gs`, which you paste into the Sheet's Apps
+Script (the steps are in the tracker's Guide). Each tool keeps its own tabs, so
+other tools can share the same Sheet, script, address and key.
 
 ## Two looks
 
