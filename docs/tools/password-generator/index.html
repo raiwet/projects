@@ -136,6 +136,11 @@
 			.pw code { font-size: 0.9em; overflow-wrap: anywhere; }
 			.pw a { text-decoration: underline; text-decoration-color: var(--brand); text-underline-offset: 0.2em; }
 			.pw-credit { margin-top: 2.5rem !important; color: var(--text-muted); font-size: 0.9rem !important; }
+			/* Other buttons and unpicked choices: a light tint, no border; greyed out: a faint dashed outline */
+			:where(html) { --btn-bg: var(--pill-bg); }
+			@media (prefers-color-scheme: dark) { :where(html) { --btn-bg: color-mix(in srgb, var(--brand) 26%, var(--bg)); } }
+			.pw button:not(.pw-main), .pw-choice input:not(:checked) + span { background: var(--btn-bg); border-color: transparent; }
+			.pw button:disabled { background: none; border: 2px dashed color-mix(in srgb, var(--brand) 30%, var(--bg)); }
 			/* On a computer: the password on the left, its options beside it */
 			@media (min-width: 960px) {
 				.pw { max-width: calc(900px + 50px); display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); column-gap: 3rem; align-items: start;

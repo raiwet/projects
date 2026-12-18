@@ -15,6 +15,7 @@
 	--text-muted: color-mix(in srgb, var(--brand) 40%, #595959);
 	--box-radius: 10px;  /* corners of boxes you type in; buttons and choices stay round */
 	--box-bg: var(--bg);  /* inside boxes you type in */
+	--btn-bg: var(--pill-bg);  /* buttons that aren't the main one */
 	color-scheme: light dark;
 }
 
@@ -25,6 +26,7 @@
 		--brand-ink: #1b1b1d;
 		--text-muted: color-mix(in srgb, var(--brand) 40%, #a6a6a6);
 		--box-bg: color-mix(in srgb, var(--brand) 18%, var(--bg));  /* a light tint, so boxes stand out in the dark */
+		--btn-bg: color-mix(in srgb, var(--brand) 26%, var(--bg));  /* a bit stronger than the boxes */
 	}
 }
 
@@ -105,6 +107,11 @@ html body { padding-bottom: 0; }  /* the site leaves room for its footer, which 
 }
 .tool button.main { background: var(--brand); color: var(--brand-ink); }
 .tool .button[aria-disabled="true"] { pointer-events: none; }
+/* Other buttons and unpicked choices: a light tint of the tool's colour, no border.
+   Greyed out: no tint, just a faint dashed outline. Picked and main buttons are filled. */
+.tool :is(button, .button):not(.main, .link, .quiet, .nudge-close, .stepper *, .weigh *, .stars *),
+.tool .choices:not(.views) input:not(:checked) + span { background: var(--btn-bg); border-color: transparent; }
+.tool :is(button:disabled, .button[aria-disabled="true"]):not(.main, .link, .quiet, .stepper *, .weigh *, .stars *) { background: none; border: 2px dashed color-mix(in srgb, var(--brand) 30%, var(--bg)); }
 .tool :is(button:disabled, .button[aria-disabled="true"]) { border-color: color-mix(in srgb, var(--brand) 35%, var(--bg)); color: color-mix(in srgb, var(--text) 45%, var(--bg)); cursor: default; }
 .tool button.main:disabled { background: color-mix(in srgb, var(--brand) 35%, var(--bg)); border-color: transparent; color: color-mix(in srgb, var(--brand) 75%, var(--text)); }
 /* Boxes you can't change right now, like a connected Sheet's address until you tap Edit */
