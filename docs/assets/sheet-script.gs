@@ -5,8 +5,9 @@
 	tabs, so they all share this Sheet and this script:
 	  Workout tracker: "Sets" and "Exercises"
 	  Weight tracker: "Body weight" and "Weight settings"
+	  Journal: "Journal" (best in a Sheet of its own)
 
-	How to set it up is in either tracker's Guide.
+	How to set it up is in each tool's Guide.
 */
 
 // Run this once from the editor. It makes your key and shows it in the Execution log.

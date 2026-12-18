@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<!--
+	Journal: raiwet.ca/tools/journal/
+	One entry a day with an optional title, emoji and rating, in the spirit of
+	Matthew Dicks' Homework for Life. Saves on the device first, then to its own
+	Google Sheet (../assets/sheet-script.gs), in a tab called "Journal".
+-->
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
+		<meta name="robots" content="noindex">
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+		<title>Journal</title>
+		<meta name="description" content="A daily journal, saved to your own Google Sheet.">
+
+		<link rel="icon" type="image/png" sizes="192x192" href="icon.png">  <!-- home screens need a PNG -->
+		<link rel="icon" type="image/svg+xml" href="icon.svg">
+		<link rel="apple-touch-icon" href="icon.png">
+		<link rel="stylesheet" href="../assets/scroll.css">
+		<link rel="stylesheet" href="../assets/tool.css">
+		<style>
+			/* The tool's own colours. look.js swaps in the site's when you come from raiwet.ca. */
+			:where(html) { --brand: #0e7c86; }
+			@media (prefers-color-scheme: dark) { :where(html) { --brand: #5ccfd9; } }
+			.tool .logo { margin-bottom: 1rem; }
+			.tool h1 { margin-bottom: 1.2rem; }
+			.tool input[type="date"] { box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 1.1rem; border: 2px solid var(--brand); border-radius: 24px; background: var(--bg); color: var(--text); font: inherit; font-size: 1rem; -webkit-appearance: none; appearance: none; }
+			.tool input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+			.tool input[type="number"] { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 1rem; border: 2px solid var(--brand); border-radius: 22px; background: var(--bg); color: var(--text); font: inherit; font-size: 1rem; }
+			.tool h2 { margin: 0 0 0.6rem; font-size: 1.15rem; }
+			.tool section > * + * { margin-top: 1rem; }
+
+			/* Log, History, Progress */
+			.views { display: grid; grid-template-columns: repeat(3, 1fr); }
+			.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; margin: 0.8rem 0 1.4rem; }
+			.bar .sync { flex: 1 1 12rem; margin: 0; font-size: 0.95rem; line-height: 1.4; }
+			/* Settings and Guide, under everything */
+			.foot { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 2.4rem; }
+			.tool .foot button { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 40px; padding: 0.2rem 1.1rem 0.2rem 0.9rem; }
+			.foot svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+			.editing { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.6rem 0.6rem 0.6rem 1.1rem; border-radius: 22px; background: var(--pill-bg); }
+			.tool .editing button { min-height: 38px; }
+			.hint { margin-top: 0.4rem !important; }
+
+			.units { display: flex; align-items: center; gap: 0.8rem; }
+			.tool .units .choices span { min-height: 36px; padding: 0 0.9rem; }
+			.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; }
+			.fields .units { margin-top: 0.5rem; }
+
+			/* Entries in a day */
+			.day + .day { margin-top: 1.6rem; }
+			.day-name { margin: 0 0 0.4rem; font-weight: 600; }
+			.entry { display: flex; align-items: center; gap: 0.8rem; padding: 0.7rem 0; border-top: 1px solid var(--pill-bg); }
+			.entry > div { flex: 1; min-width: 0; }
+			.entry b, .entry span { display: block; }
+			.entry span { overflow-wrap: anywhere; }
+			.tool .entry button { flex: none; min-height: 38px; padding: 0.2rem 0.9rem; font-weight: 400; }
+
+			.chart { min-height: 220px; }
+			.chart svg { display: block; overflow: visible; }
+			.chart text { fill: var(--text-muted); font-size: 12px; }
+			.chart .grid { stroke: var(--pill-bg); }
+			.chart .line { fill: none; stroke: var(--brand); stroke-width: 2.5; stroke-linejoin: round; }
+			.chart circle { fill: var(--brand); }
+			.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.8rem; margin: 1rem 0 0; }
+			.stats div { padding: 0.7rem 1rem; border-radius: 16px; background: var(--pill-bg); }
+			.stats dt { font-size: 0.9rem !important; }
+			.stats dd { margin: 0; font-size: 1.1rem !important; font-weight: 600; }
+
+			/* Pop-ups */
+			dialog { box-sizing: border-box; width: min(36rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); padding: 0; border: 0; border-radius: 20px; background: var(--bg); color: var(--text); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
+			dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+			html:has(dialog[open]) { overflow: hidden; }
+			.dialog-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.2rem; background: var(--bg); border-bottom: 2px solid var(--pill-bg); }
+			.dialog-head h2 { margin: 0 !important; }
+			.tool .dialog-head button { min-height: 38px; }
+			.dialog-body { padding: 1.2rem 1.2rem 1.6rem; }
+			.dialog-body > * + * { margin-top: 1rem; }
+			.dialog-body h3 { margin: 1.6rem 0 0.4rem; font-size: 1.05rem; }
+			.dialog-body p, .dialog-body ol, .dialog-body ul { margin-top: 0.4rem; margin-bottom: 0.4rem; }
+			.dialog-body ol, .dialog-body ul { padding-left: 1.4rem; }
+			.dialog-body li + li { margin-top: 0.3rem; }
+			.dialog-body li::marker { color: var(--brand); }
+			.dialog-body code { font-size: 0.95em; overflow-wrap: anywhere; }
+			.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+			.pair > * { min-width: 0; }
+			@media (max-width: 560px) { .log-top { grid-template-columns: 1fr; } }
+			.list-item { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding: 0.35rem 0; border-top: 1px solid var(--pill-bg); }
+			.tool .list-item button { min-height: 34px; padding: 0.1rem 0.8rem; font-weight: 400; }
+			.tool h3 { margin: 0; font-size: 1.05rem; }
+			.label { display: block; margin: 0 0 0.4rem; font-size: 1rem; font-weight: 600; }
+			.drafted { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.6rem 0.6rem 0.6rem 1.1rem; border-radius: 22px; border: 2px dashed var(--brand); }
+			.tool .drafted button { flex: none; min-height: 38px; }
+			.tool #text { min-height: 9rem; resize: none; overflow: hidden; }
+			.under { display: flex; justify-content: space-between; gap: 1rem; min-height: 1.4rem; margin-top: 0.35rem !important; font-size: 0.95rem !important; }
+
+			/* Emoji pills, then a dashed pill for your own */
+			.emoji-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+			.emoji-row .choices { display: contents; }  /* all six wrap together */
+			.emoji-row .choices span { width: 3rem; padding: 0; font-size: 1.4rem; }
+			.own { position: relative; }
+			.own input[type="radio"] { position: absolute; inset: 0; margin: 0; opacity: 0; pointer-events: none; }
+			.tool .own input[type="text"] { box-sizing: border-box; width: 3rem; min-height: 0; height: 44px; padding: 0 0.4rem; border: 2px dashed var(--brand); border-radius: 22px; background: none; font-size: 1.4rem; text-align: center; }
+			.tool .own input[type="text"]::placeholder { font-size: 1.1rem; }
+			.tool .own input:checked + input[type="text"] { border-style: solid; background: var(--brand); }
+			.tool .own input[aria-invalid="true"] { border-style: solid; }
+			.emoji-error { min-height: 1.4rem; margin: 0.35rem 0 0 !important; font-size: 0.95rem !important; font-weight: 600; }
+
+			/* Stars */
+			.rating-row { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem 1rem; }
+			.stars { display: flex; }
+			.tool .stars button { width: 46px; min-height: 46px; padding: 0; border: 0; border-radius: 12px; }
+			.stars svg { width: 34px; height: 34px; fill: none; stroke: var(--brand); stroke-width: 1.6; stroke-linejoin: round; }
+			.stars .on svg { fill: var(--brand); }
+			.star-text { color: var(--brand); letter-spacing: 0.05em; }
+
+			/* On this day */
+			.memories { margin-top: 2rem !important; }
+			.memories h2 { margin-bottom: 0.6rem; }
+			.memory-list { display: grid; gap: 0.6rem; }
+			.tool .memory { display: block; width: 100%; padding: 0.8rem 1rem; line-height: 1.5; border: 0; border-radius: 16px; background: var(--pill-bg); font-weight: 400; text-align: left; }
+			.memory > span, .memory > b { display: block; }
+			.memory > b { font-size: 1.1rem; }
+			.memory > .clip { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+			/* History */
+			.search-row { display: flex; gap: 0.5rem; }
+			.search-row input { flex: 1; min-width: 0; }
+			.tool .search-row button { flex: none; display: inline-flex; gap: 0.45rem; padding: 0.2rem 1.1rem 0.2rem 0.9rem; }
+			.search-row svg, .foot svg, #reader-another svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+			.filters { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+			.found { min-height: 0; margin: 0.4rem 0 0 !important; }
+			.found:empty { display: none; }
+			.month-name { margin: 1.8rem 0 0.2rem !important; font-size: 1.15rem; }
+			#history > :first-child { margin-top: 0.6rem !important; }
+			.jentry { padding: 0.9rem 0; border-top: 1px solid var(--pill-bg); }
+			.jentry-head { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; }
+			.jentry-head > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.7rem; }
+			.jentry-emoji { font-size: 1.3rem; line-height: 1; }
+			.tool .jentry-head button { flex: none; min-height: 38px; padding: 0.2rem 0.9rem; font-weight: 400; }
+			.jentry-title { display: block; margin-top: 0.4rem; font-size: 1.05rem; }
+			.jentry p { margin: 0.3rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+			/* Reading one */
+			.reader-top { display: flex; align-items: center; gap: 0.8rem; }
+			.big-emoji { font-size: 2.2rem; line-height: 1; }
+			.reader-heading { font-size: 1.25rem !important; margin: 0.6rem 0 0 !important; }
+			.reader-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+			/* Progress */
+			.range { margin: 0.4rem 0 0.6rem; }
+			.tool .range span { min-height: 38px; padding: 0 0.9rem; }
+			.calendar { overflow: hidden; }
+			.calendar svg { display: block; }
+			.calendar text { fill: var(--text-muted); font-size: 11px; }
+						.calendar .off { fill: color-mix(in srgb, var(--text) 9%, var(--bg)); }
+			.calendar .r0 { fill: color-mix(in srgb, var(--brand) 55%, var(--bg)); }
+			.calendar .r1 { fill: color-mix(in srgb, var(--brand) 32%, var(--bg)); }
+			.calendar .r2 { fill: color-mix(in srgb, var(--brand) 48%, var(--bg)); }
+			.calendar .r3 { fill: color-mix(in srgb, var(--brand) 64%, var(--bg)); }
+			.calendar .r4 { fill: color-mix(in srgb, var(--brand) 82%, var(--bg)); }
+			.calendar .r5 { fill: var(--brand); }
+			.legend { display: flex; align-items: center; gap: 4px; margin-top: 0.5rem !important; font-size: 0.9rem !important; }
+			.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+			.legend span { margin: 0 0.3rem; }
+			.chart circle { fill: color-mix(in srgb, var(--brand) 45%, transparent); }
+			.block { margin-top: 2rem !important; }
+			.top-emojis { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+			.top-emojis li { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.9rem; border-radius: 20px; background: var(--pill-bg); font-weight: 600; }
+		</style>
+		<script src="../assets/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
+	</head>
+	<body>
+		<nav class="nav" id="site-nav" data-logo></nav>
+
+		<main class="tool">
+			<img class="logo" src="icon.svg" alt="">
+			<h1>Journal</h1>
+
+			<div class="choices views" role="radiogroup" aria-label="View">
+				<label><input type="radio" name="view" value="log" checked><span>Write</span></label>
+				<label><input type="radio" name="view" value="history"><span>History</span></label>
+				<label><input type="radio" name="view" value="progress"><span>Progress</span></label>
+			</div>
+			<div class="bar">
+				<p class="sync muted" id="sync" role="status"></p>
+			</div>
+
+			<!-- ── Write ───────────────────────────── -->
+			<section id="view-log">
+				<div class="editing" id="editing" hidden><span id="editing-text"></span></div>
+				<div class="drafted" id="draft" hidden><span id="draft-text"></span><button type="button" id="discard">Throw out</button></div>
+				<div><label for="date">Date</label><input id="date" type="date" style="max-width: 22rem"></div>
+				<div><label for="title">Title <span class="muted" style="font-weight: 400">(optional)</span></label><input id="title" type="text" maxlength="120" autocomplete="off"></div>
+				<div>
+					<label for="text">Entry</label>
+					<textarea id="text" rows="5" placeholder="What happened today that you'll want to remember?"></textarea>
+					<p class="under muted"><span id="draft-status" role="status"></span><span id="words"></span></p>
+				</div>
+				<div role="group" aria-labelledby="emoji-label">
+					<span class="label" id="emoji-label">Emoji <span class="muted" style="font-weight: 400">(optional)</span></span>
+					<div class="emoji-row">
+						<div class="choices" id="emojis"></div>
+						<div class="own">
+							<input type="radio" id="own-radio" tabindex="-1" aria-hidden="true">
+							<input type="text" id="own-emoji" placeholder="+" aria-label="Your own emoji" aria-describedby="emoji-error" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+						</div>
+					</div>
+					<p class="emoji-error" id="emoji-error" role="alert"></p>
+				</div>
+				<div role="group" aria-labelledby="rating-label">
+					<span class="label" id="rating-label">Rating <span class="muted" style="font-weight: 400">(optional)</span></span>
+					<div class="rating-row"><div class="stars" id="stars" role="radiogroup" aria-labelledby="rating-label"></div><span class="muted" id="rating-text"></span></div>
+				</div>
+				<div class="row">
+					<button type="button" class="main" id="save">Save</button>
+					<button type="button" id="delete" hidden>Delete</button>
+				</div>
+				<p class="status" id="status" role="status"></p>
+				<div class="memories" id="memories" hidden>
+					<h2>On this day</h2>
+					<div class="memory-list" id="memory-list"></div>
+				</div>
+			</section>
+
+			<!-- ── History ─────────────────────────── -->
+			<section id="view-history" hidden>
+				<div class="search-row" role="search">
+					<input id="search" type="text" placeholder="Search your journal" aria-label="Search" autocomplete="off" enterkeyhint="search">
+					<button type="button" id="random"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg><span>Random</span></button>
+				</div>
+				<div class="filters">
+					<select id="filter-emoji" aria-label="Emoji"></select>
+					<select id="filter-rating" aria-label="Rating">
+						<option value="">Any rating</option>
+						<option value="5">★★★★★</option>
+						<option value="4">★★★★ and up</option>
+						<option value="3">★★★ and up</option>
+						<option value="2">★★ and up</option>
+					</select>
+				</div>
+				<select id="jump" aria-label="Go to a month"></select>
+				<p class="found muted" id="found" role="status"></p>
+				<div id="history"></div>
+				<div class="row"><button type="button" id="more-history" hidden>Show older</button></div>
+			</section>
+
+			<!-- ── Progress ────────────────────────── -->
+			<section id="view-progress" hidden>
+				<h2>Last six months</h2>
+				<div class="calendar" id="calendar"></div>
+				<p class="legend muted"><span style="margin-left: 0">Not written</span><i style="background: color-mix(in srgb, var(--text) 9%, var(--bg))"></i><i style="background: color-mix(in srgb, var(--brand) 32%, var(--bg))"></i><i style="background: color-mix(in srgb, var(--brand) 64%, var(--bg))"></i><i style="background: var(--brand)"></i><span>5 stars</span></p>
+				<dl class="stats" id="stats"></dl>
+				<div class="block" id="chart-box" hidden>
+					<h2>Ratings</h2>
+					<div class="choices range" role="radiogroup" aria-label="Range">
+						<label><input type="radio" name="range" value="30"><span>Month</span></label>
+						<label><input type="radio" name="range" value="91" checked><span>3 months</span></label>
+						<label><input type="radio" name="range" value="365"><span>Year</span></label>
+						<label><input type="radio" name="range" value="all"><span>All</span></label>
+					</div>
+					<div class="chart" id="chart"></div>
+				</div>
+				<div class="block" id="emoji-box" hidden>
+					<h2>Most used emojis</h2>
+					<ul class="top-emojis" id="top-emojis"></ul>
+				</div>
+			</section>
+
+			<div class="foot">
+				<button type="button" id="open-settings"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
+				<button type="button" id="open-guide"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><span>Guide</span></button>
+			</div>
+
+			<!-- ── Reading one entry ───────────────── -->
+			<dialog id="reader" aria-labelledby="reader-title">
+				<div class="dialog-head"><h2 id="reader-title"></h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<div id="reader-body"></div>
+					<div class="row"><button type="button" id="reader-another"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg><span style="margin-left: 0.45rem">Another</span></button><button type="button" id="reader-edit">Edit</button></div>
+				</div>
+			</dialog>
+
+			<!-- ── Settings ────────────────────────── -->
+			<dialog id="settings" aria-labelledby="settings-title">
+				<div class="dialog-head"><h2 id="settings-title">Settings</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<h3 style="margin-top: 0">Google Sheet</h3>
+					<p class="muted">Your journal's own Sheet, apart from the trackers'. Its address and key are kept on this device.</p>
+					<div><label for="url">Script address</label><input id="url" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+					<div><label for="key">Key</label><input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+					<div class="row"><button type="button" class="main" id="connect">Connect</button><button type="button" id="disconnect">Disconnect</button></div>
+					<p class="muted" id="connect-status" role="status"></p>
+
+					<h3>Backup</h3>
+					<p class="muted">Everything on this device, as a spreadsheet file.</p>
+					<div class="row"><button type="button" id="export">Download CSV</button></div>
+				</div>
+			</dialog>
+
+			<!-- ── Guide ───────────────────────────── -->
+			<dialog id="guide" aria-labelledby="guide-title">
+				<div class="dialog-head"><h2 id="guide-title">Guide</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<h3 style="margin-top: 0">The idea</h3>
+					<p>This follows Matthew Dicks' "Homework for Life" from his book <i>Storyworthy</i>. At the end of each day, ask yourself which moment from today you'd tell as a story if you had to, then write it down. A sentence or two is plenty.</p>
+					<p>Most days feel like nothing happened. Doing this every day trains you to notice the small moments, and over time it becomes a record of a life you'd otherwise forget.</p>
+
+					<h3>Writing</h3>
+					<p>One entry a day. Picking a day you've already written opens it to change. The title, emoji and rating are all optional.</p>
+					<p>What you type is kept as a draft on this device as you go, so closing the page or switching days won't lose it. It goes to your Sheet when you tap Save.</p>
+
+					<h3>Emoji</h3>
+					<p>Your last five emojis are ready to tap. For another, tap the dashed pill and type one: on a phone, switch to the emoji keyboard; on Windows, press <b>Win + .</b>; on a Mac, press <b>Ctrl + Cmd + Space</b>. It takes one emoji only. Tap a picked emoji again to unpick it.</p>
+
+					<h3>Looking back</h3>
+					<p><b>On this day</b>, under Write, shows what you wrote on this date in past years, and on this day of the month over the past year.</p>
+					<p><b>History</b> lets you search, filter by emoji or rating, and jump to any month. <b>Random</b> opens an entry at random. Tap <b>Another</b> to keep going.</p>
+					<p><b>Progress</b> shows the days you've written, your streaks, your ratings over time and your most used emojis. A streak still counts today until the day is over.</p>
+
+					<h3>Saving</h3>
+					<p>Entries save on this device right away, even offline, and go to your Google Sheet when you're online, in a tab called "Journal".</p>
+
+					<h3>Setting up your Google Sheet</h3>
+					<p>Use a new Sheet for your journal, apart from the trackers'. The script is the same one.</p>
+					<ol>
+						<li>Make a new Google Sheet, at <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a>.</li>
+						<li>Choose <b>Extensions → Apps Script</b>. Delete what's there and paste in the script. <button type="button" id="copy-script" style="display: inline-flex; min-height: 36px; margin-top: 0.4rem">Copy the script</button></li>
+						<li>Save, pick <b>setup</b> beside <b>Run</b>, and tap Run. Allow it (choose <b>Advanced → Go to … (unsafe)</b>, since Google hasn't reviewed your own script).</li>
+						<li>Copy the key from the <b>Execution log</b>.</li>
+						<li>Choose <b>Deploy → New deployment → Web app</b>, with <b>Execute as</b> Me and <b>Who has access</b> Anyone. Copy the address.</li>
+						<li>Paste the address and key into Settings and tap Connect. Do this once on each device.</li>
+					</ol>
+
+					<h3>Privacy</h3>
+					<p>Your entries go only to your own Google Sheet, and are kept on this device so it works offline. Only someone with the key can read or change them through the script.</p>
+				</div>
+			</dialog>
+		</main>
+
+		<script>
+// ═════════════════════════════════════════════
+// Journal entries as data: Sheet rows, emojis, streaks and memories. Nothing here touches the page.
+// ═════════════════════════════════════════════
+const J = (function () {
+	const TABLE = 'Journal';
+	const COLUMNS = [
+		['Entry ID', '@'], ['Date', 'yyyy-mm-dd'], ['Emoji', '@'], ['Rating', 'General'], ['Title', '@'], ['Entry', '@'],
+		['Words', 'General'], ['Logged', '@'], ['Updated', '@'],
+	];
+	const STARTERS = ['😄', '🙂', '😐', '😔', '😤'];  // until you've used five of your own
+
+	const day = d => new Date(d + 'T12:00').getTime() / 86400000;
+	const addDays = (d, n) => new Date((day(d) + n) * 86400000).toISOString().slice(0, 10);
+	const words = text => (String(text).trim().match(/\S+/g) || []).length;
+
+	// ── One emoji, and only one ──────────────────
+	// Emojis can be several characters joined together (👍🏽, 👨‍👩‍👧, 🇨🇦), so count what you see.
+
+	const pieces = s => window.Intl && Intl.Segmenter ? [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s)].map(x => x.segment) : Array.from(s);
+	const EMOJI = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3)/u;
+	function checkEmoji(text) {
+		const s = String(text).trim();
+		if (!s) return { emoji: '' };
+		const parts = pieces(s);
+		if (parts.length > 1) return { error: parts.every(p => EMOJI.test(p)) ? 'Just one emoji, please.' : 'That isn\u2019t one emoji.' };
+		return EMOJI.test(s) ? { emoji: s } : { error: 'That isn\u2019t an emoji.' };
+	}
+
+	// ── To and from the Sheet ────────────────────
+
+	const row = e => [e.id, e.date, e.emoji, e.rating || '', e.title, e.text, words(e.text), e.logged, e.updated];
+
+	function fromTable(table) {
+		const entries = {};
+		if (!table || !table.rows) return entries;
+		const at = {};
+		table.headers.forEach((name, i) => { at[name] = i; });
+		const get = (r, name) => at[name] === undefined ? '' : String(r[at[name]] === null ? '' : r[at[name]]);
+		for (const r of table.rows) {
+			const id = get(r, 'Entry ID').trim(), date = get(r, 'Date').slice(0, 10);
+			if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+			const rating = Math.round(Number(get(r, 'Rating')));
+			entries[id] = {
+				id, date, emoji: checkEmoji(get(r, 'Emoji')).emoji || '', rating: rating >= 1 && rating <= 5 ? rating : 0,
+				title: get(r, 'Title'), text: get(r, 'Entry'), logged: get(r, 'Logged'), updated: get(r, 'Updated'),
+			};
+		}
+		return entries;
+	}
+
+	// ── Working things out ───────────────────────
+
+	// Newest first; if two devices both wrote a day, the latest one wins on the Log
+	const newest = entries => Object.values(entries).sort((a, b) => b.date.localeCompare(a.date) || b.updated.localeCompare(a.updated));
+
+	function recentEmojis(entries) {
+		const seen = [];
+		for (const e of newest(entries)) if (e.emoji && !seen.includes(e.emoji)) { seen.push(e.emoji); if (seen.length === 5) break; }
+		for (const s of STARTERS) if (seen.length < 5 && !seen.includes(s)) seen.push(s);
+		return seen;
+	}
+
+	// Days in a row, ending today (or yesterday, since today isn't over)
+	function streaks(entries, today) {
+		const days = [...new Set(Object.values(entries).map(e => e.date))].sort();
+		let longest = 0, run = 0, prev = null;
+		for (const d of days) { run = prev && day(d) - day(prev) === 1 ? run + 1 : 1; longest = Math.max(longest, run); prev = d; }
+		const have = new Set(days);
+		let current = 0, d = have.has(today) ? today : addDays(today, -1);
+		while (have.has(d)) { current++; d = addDays(d, -1); }
+		return { current, longest };
+	}
+
+	// What you wrote on this date in past years, and on this day of the month in the past year
+	function memories(entries, date) {
+		const [y, m, dd] = date.split('-').map(Number), out = [];
+		for (const e of newest(entries)) {
+			if (e.date >= date) continue;
+			const [ey, em, ed] = e.date.split('-').map(Number);
+			const months = (y - ey) * 12 + (m - em);
+			if (em === m && ed === dd) out.push({ e, label: y - ey === 1 ? 'A year ago' : `${y - ey} years ago` });
+			else if (ed === dd && months > 0 && months < 12) out.push({ e, label: months === 1 ? 'A month ago' : `${months} months ago` });
+		}
+		return out;
+	}
+
+	// ── Pictures ─────────────────────────────────
+
+	// The last six months as squares, one a day, darker for higher ratings
+	function calendar(entries, today, width) {
+		const byDate = {};
+		for (const e of newest(entries)) if (!byDate[e.date]) byDate[e.date] = e;
+		const weeks = 26, end = today, endDow = new Date(end + 'T12:00').getDay();
+		const start = addDays(end, -(weeks - 1) * 7 - endDow);
+		const left = 30, gap = 3, cell = Math.max(7, Math.min(16, Math.floor((width - left) / weeks) - gap)), size = cell + gap;
+		const height = 18 + 7 * size;
+		let out = '', lastMonth = '';
+		for (let w = 0; w < weeks; w++) {
+			for (let r = 0; r < 7; r++) {
+				const d = addDays(start, w * 7 + r);
+				if (d > end) continue;
+				const e = byDate[d];
+				const cls = e ? `on r${e.rating || 0}` : 'off';
+				out += `<rect class="${cls}" x="${left + w * size}" y="${18 + r * size}" width="${cell}" height="${cell}" rx="${Math.min(4, cell / 3)}"><title>${d}${e ? (e.rating ? ` · ${e.rating} of 5` : ' · written') : ''}</title></rect>`;
+			}
+			const first = addDays(start, w * 7), month = first.slice(0, 7);
+			if (month !== lastMonth && first.slice(8) <= '07') {
+				out += `<text x="${left + w * size}" y="11">${new Date(first + 'T12:00').toLocaleDateString('en-CA', { month: 'short' })}</text>`;
+				lastMonth = month;
+			}
+		}
+		const labels = [['Mon', 1], ['Wed', 3], ['Fri', 5]].map(([t, r]) => `<text x="0" y="${18 + r * size + cell - 2}">${t}</text>`).join('');
+		return `<svg width="${left + weeks * size}" height="${height}" role="img" aria-label="Days written in the last six months">${labels}${out}</svg>`;
+	}
+
+	// Each day's rating as a dot, with a line for the 7-day average
+	function chart(list, width) {
+		const height = 200, left = 30, right = 12, top = 12, bottom = 28;
+		const t0 = day(list[0].date), t1 = day(list[list.length - 1].date);
+		const x = d => t1 === t0 ? (left + width - right) / 2 : left + (day(d) - t0) / (t1 - t0) * (width - left - right);
+		const y = v => top + (5.3 - v) / 4.6 * (height - top - bottom);
+		const short = d => new Date(d + 'T12:00').toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
+		const grid = [1, 3, 5].map(v => `<line class="grid" x1="${left}" x2="${width - right}" y1="${y(v)}" y2="${y(v)}"/><text x="${left - 10}" y="${y(v) + 4}" text-anchor="end">${v}★</text>`).join('');
+		const dots = list.map(e => `<circle cx="${x(e.date)}" cy="${y(e.rating)}" r="${list.length > 60 ? 2 : 3.5}"><title>${short(e.date)}: ${e.rating} of 5</title></circle>`).join('');
+		const avg = list.map((e, i) => {
+			let sum = 0, n = 0;
+			for (let j = i; j >= 0 && day(e.date) - day(list[j].date) < 7; j--) { sum += list[j].rating; n++; }
+			return `${x(e.date)},${y(sum / n)}`;
+		});
+		const line = list.length > 1 ? `<polyline class="line" points="${avg.join(' ')}"/>` : '';
+		const dates = `<text x="${left}" y="${height - 6}">${short(list[0].date)}</text>` + (list.length > 1 ? `<text x="${width - right}" y="${height - 6}" text-anchor="end">${short(list[list.length - 1].date)}</text>` : '');
+		return `<svg width="${width}" height="${height}" role="img" aria-label="Ratings chart">${grid}${dots}${line}${dates}</svg>`;
+	}
+
+	return { TABLE, COLUMNS, day, addDays, words, checkEmoji, row, fromTable, newest, recentEmojis, streaks, memories, calendar, chart };
+})();
+		</script>
+
+		<script>
+(function () {
+	const $ = id => document.getElementById(id);
+	const STORE = 'journal', SHEET = 'journal-sheet';  // its own Sheet, apart from the trackers
+	const today = () => new Date().toLocaleDateString('en-CA');
+	const niceDate = (d, long) => new Date(d + 'T12:00').toLocaleDateString('en-CA', { weekday: long ? 'short' : undefined, month: 'short', day: 'numeric', year: d.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' });
+	const fullDate = d => new Date(d + 'T12:00').toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+	const uuid = () => crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+	const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+	const fit = box => { box.style.height = 'auto'; box.style.height = box.scrollHeight + 4 + 'px'; };
+	const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>';
+	const starText = n => n ? '★'.repeat(n) + '☆'.repeat(5 - n) : '';
+
+	// ── What's kept on this device ───────────────
+
+	let D;
+	try { D = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
+	D = Object.assign({ entries: {}, drafts: {}, queue: [], lastSync: 0 }, D || {});
+	let C = { url: '', key: '' };
+	try { C = Object.assign(C, JSON.parse(localStorage.getItem(SHEET))); } catch (e) {}
+	const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(D)); return true; } catch (e) { say('This device is out of room, so this wasn\u2019t saved.'); return false; } };
+	const keepSheet = () => { try { localStorage.setItem(SHEET, JSON.stringify(C)); } catch (e) {} };
+	function queue(op) {
+		D.queue = D.queue.filter(o => o.id !== op.id);
+		D.queue.push(op);
+		keep();
+	}
+
+	// ── Syncing with the Sheet ───────────────────
+
+	let syncing = false, again = false, problem = '';
+	const connected = () => !!(C.url && C.key);
+	function toSheet(op) {
+		if (op.type === 'save') return D.entries[op.id] && { action: 'save', table: J.TABLE, headers: J.COLUMNS.map(c => c[0]), formats: J.COLUMNS.map(c => c[1]), rows: [J.row(D.entries[op.id])] };
+		if (op.type === 'delete') return { action: 'delete', table: J.TABLE, id: 'Entry ID', ids: [op.id] };
+	}
+
+	async function sync() {
+		if (!connected()) return showSync();
+		if (syncing) { again = true; return; }
+		syncing = true;
+		problem = '';
+		showSync();
+		const sent = D.queue.slice();
+		try {
+			const answer = await fetch(C.url, { method: 'POST', body: JSON.stringify({ key: C.key, ops: sent.map(toSheet).filter(Boolean), pull: [J.TABLE] }) }).then(r => r.json());
+			if (!answer.ok) throw new Error(answer.error === 'key' ? 'key' : 'sheet: ' + answer.error);
+			D.queue = D.queue.filter(op => !sent.includes(op));
+			const fresh = J.fromTable(answer.tables[J.TABLE]);
+			for (const op of D.queue) {
+				if (op.type === 'save' && D.entries[op.id]) fresh[op.id] = D.entries[op.id];
+				if (op.type === 'delete') delete fresh[op.id];
+			}
+			D.entries = fresh;
+			D.lastSync = Date.now();
+			keep();
+			renderAll();
+		} catch (err) {
+			problem = err.message === 'key' ? 'key' : !navigator.onLine || err instanceof TypeError ? 'offline' : err.message;
+		} finally {
+			syncing = false;
+			showSync();
+			if (again) { again = false; sync(); }
+		}
+	}
+
+	function showSync() {
+		const waiting = D.queue.length, changes = waiting === 1 ? '1 change' : `${waiting} changes`;
+		let text;
+		if (!connected()) text = 'Saved on this device only. Connect a Google Sheet in Settings.';
+		else if (syncing) text = 'Syncing…';
+		else if (problem === 'key') text = 'Your Sheet says the key is wrong. Check it in Settings.';
+		else if (problem === 'offline') text = waiting ? `Offline. ${changes} will sync when you're back online.` : 'Offline. Showing what\u2019s on this device.';
+		else if (problem) text = `Couldn't sync: ${problem}.`;
+		else text = waiting ? `${changes} waiting to sync.` : 'Synced with your Sheet.';
+		$('sync').textContent = text;
+	}
+
+	// ── Views ────────────────────────────────────
+
+	const view = () => document.querySelector('[name=view]:checked').value;
+	function showView() {
+		for (const v of ['log', 'history', 'progress']) $('view-' + v).hidden = view() !== v;
+		renderAll();
+	}
+	function go(v) {
+		document.querySelector(`[name=view][value=${v}]`).checked = true;
+		showView();
+	}
+	document.querySelectorAll('[name=view]').forEach(r => r.addEventListener('change', showView));
+
+	// Open a day on the Log to write or change it
+	function edit(date) {
+		$('reader').close();
+		go('log');
+		$('date').value = date;
+		say('');
+		loadDate();
+		scrollTo({ top: 0, behavior: 'smooth' });
+	}
+
+	// ── Log ──────────────────────────────────────
+	// One entry a day. What you type is kept as a draft on this device until you save.
+
+	let editing = null, emoji = '', rating = 0, touched = false, emojiError = '';
+	const onDate = d => J.newest(D.entries).find(e => e.date === d);
+	const say = text => { $('status').textContent = text; };
+	const form = () => ({ title: $('title').value, text: $('text').value, emoji, rating });
+	const same = (a, b) => a.title.trim() === b.title.trim() && a.text.trim() === b.text.trim() && a.emoji === b.emoji && (a.rating || 0) === (b.rating || 0);
+	const blank = { title: '', text: '', emoji: '', rating: 0 };
+
+	function loadDate() {
+		const d = $('date').value || today(), e = onDate(d), saved = e || blank, draft = D.drafts[d];
+		editing = e ? e.id : null;
+		touched = false;
+		const use = draft && !same(draft, saved) ? draft : saved;
+		if (draft && use === saved) { delete D.drafts[d]; keep(); }
+		$('title').value = use.title;
+		$('text').value = use.text;
+		emoji = use.emoji;
+		rating = use.rating || 0;
+		$('own-emoji').value = '';
+		setEmojiError('');
+		renderEmojis();
+		renderStars();
+		requestAnimationFrame(() => fit($('text')));
+		countWords();
+		$('editing').hidden = !e;
+		if (e) $('editing-text').textContent = `You wrote this on ${niceDate(d, true)}. Saving changes it.`;
+		$('draft').hidden = use !== draft;
+		if (use === draft) $('draft-text').textContent = `Picked up your unsaved draft from ${new Date(draft.at).toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`.replace('..', '.');
+		$('save').textContent = e ? 'Save changes' : 'Save';
+		$('delete').hidden = !e;
+		renderMemories();
+	}
+
+	// Keep a draft a moment after you stop typing
+	let draftTimer;
+	function changed() {
+		touched = true;
+		clearTimeout(draftTimer);
+		draftTimer = setTimeout(saveDraft, 400);
+	}
+	function saveDraft() {
+		const d = $('date').value || today(), now = form(), saved = onDate(d) || blank;
+		if (same(now, saved)) delete D.drafts[d];
+		else D.drafts[d] = Object.assign(now, { at: Date.now() });
+		if (keep()) $('draft-status').textContent = D.drafts[d] ? 'Draft kept on this device.' : '';
+	}
+	const countWords = () => { const n = J.words($('text').value); $('words').textContent = n ? (n === 1 ? '1 word' : `${n} words`) : ''; };
+
+	$('title').addEventListener('input', changed);
+	$('text').addEventListener('input', () => { fit($('text')); countWords(); changed(); });
+	$('date').addEventListener('change', () => { clearTimeout(draftTimer); say(''); $('draft-status').textContent = ''; loadDate(); });
+	$('discard').addEventListener('click', () => {
+		delete D.drafts[$('date').value || today()];
+		keep();
+		$('draft-status').textContent = '';
+		loadDate();
+		say('Draft thrown out.');
+	});
+
+	// Emoji: your last five, or one of your own in the dashed pill
+	function renderEmojis() {
+		const recent = J.recentEmojis(D.entries), own = emoji && !recent.includes(emoji);
+		$('emojis').replaceChildren(...recent.map(x => {
+			const input = el('input', { type: 'radio', name: 'emoji', value: x, checked: x === emoji });
+			input.setAttribute('aria-label', x);
+			return el('label', {}, input, el('span', { textContent: x }));
+		}));
+		$('own-radio').checked = !!own;
+		if (own) $('own-emoji').value = emoji;
+	}
+	function setEmojiError(text) {
+		emojiError = text;
+		$('emoji-error').textContent = text;
+		$('own-emoji').setAttribute('aria-invalid', text ? 'true' : 'false');
+	}
+	// Tapping the one that's picked unpicks it, since an emoji is optional
+	$('emojis').addEventListener('click', e => {
+		const input = e.target.closest('input[name=emoji]');
+		if (!input) return;
+		if (input.value === emoji) { input.checked = false; emoji = ''; }
+		else { emoji = input.value; $('own-emoji').value = ''; $('own-radio').checked = false; setEmojiError(''); }
+		changed();
+	});
+	$('own-emoji').addEventListener('input', () => {
+		const check = J.checkEmoji($('own-emoji').value);
+		document.querySelectorAll('[name=emoji]').forEach(r => { r.checked = false; });
+		if (check.error) { setEmojiError(check.error); $('own-radio').checked = false; emoji = ''; return changed(); }
+		setEmojiError('');
+		emoji = check.emoji;
+		const pill = document.querySelector(`#emojis input[value="${CSS.escape(emoji)}"]`);
+		if (pill) { pill.checked = true; $('own-emoji').value = ''; $('own-radio').checked = false; }
+		else $('own-radio').checked = !!emoji;
+		changed();
+	});
+
+	// Stars: tap the same one again to clear it
+	function renderStars() {
+		$('stars').querySelectorAll('button').forEach(b => {
+			const n = Number(b.dataset.n);
+			b.classList.toggle('on', n <= rating);
+			b.setAttribute('aria-checked', n === rating ? 'true' : 'false');
+		});
+		$('rating-text').textContent = rating ? `${rating} of 5` : 'Not rated';
+	}
+	$('stars').innerHTML = [1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" data-n="${n}" aria-label="${n} star${n > 1 ? 's' : ''}">${STAR}</button>`).join('');
+	$('stars').addEventListener('click', e => {
+		const b = e.target.closest('button');
+		if (!b) return;
+		const n = Number(b.dataset.n);
+		rating = rating === n ? 0 : n;
+		renderStars();
+		changed();
+	});
+
+	$('save').addEventListener('click', () => {
+		if (emojiError) { say('Fix the emoji first, or clear it.'); $('own-emoji').focus(); return; }
+		if (!$('text').value.trim()) { say('Write something first.'); $('text').focus(); return; }
+		const d = $('date').value || today(), old = editing && D.entries[editing], now = new Date().toISOString();
+		const entry = { id: editing || uuid(), date: d, title: $('title').value.trim(), text: $('text').value.trim(), emoji, rating, logged: old ? old.logged : now, updated: now };
+		clearTimeout(draftTimer);
+		D.entries[entry.id] = entry;
+		delete D.drafts[d];
+		queue({ type: 'save', id: entry.id });
+		$('draft-status').textContent = '';
+		say(old ? 'Updated.' : 'Saved.');
+		loadDate();
+		sync();
+	});
+	$('delete').addEventListener('click', () => {
+		const e = D.entries[editing];
+		if (!e || !confirm(`Delete your entry from ${niceDate(e.date, true)}? This can't be undone.`)) return;
+		delete D.entries[editing];
+		delete D.drafts[e.date];
+		queue({ type: 'delete', id: editing });
+		say('Deleted.');
+		loadDate();
+		sync();
+	});
+
+	// On this day
+	function renderMemories() {
+		const list = J.memories(D.entries, $('date').value || today()).slice(0, 4);
+		$('memories').hidden = !list.length;
+		$('memory-list').replaceChildren(...list.map(({ e, label }) => {
+			const b = el('button', { type: 'button', className: 'memory' },
+				el('span', { className: 'muted', textContent: `${label} · ${niceDate(e.date, true)}` }),
+				el('b', { textContent: [e.emoji, e.title].filter(Boolean).join(' ') || starText(e.rating) }),
+				el('span', { className: 'clip', textContent: e.text }));
+			b.addEventListener('click', () => read(e));
+			return b;
+		}));
+	}
+
+	// ── Reading one entry ────────────────────────
+
+	let randomMode = false;
+	function read(e, random) {
+		randomMode = !!random;
+		$('reader-title').textContent = niceDate(e.date, true);
+		$('reader-body').replaceChildren(
+			...(e.emoji || e.rating ? [el('p', { className: 'reader-top' }, ...(e.emoji ? [el('span', { className: 'big-emoji', textContent: e.emoji })] : []), ...(e.rating ? [el('span', { className: 'star-text', textContent: starText(e.rating) })] : []))] : []),
+			...(e.title ? [el('h3', { className: 'reader-heading', textContent: e.title })] : []),
+			el('p', { className: 'reader-text', textContent: e.text }),
+			el('p', { className: 'muted', textContent: fullDate(e.date) }));
+		$('reader-edit').onclick = () => edit(e.date);
+		$('reader-another').hidden = !randomMode;
+		if (!$('reader').open) $('reader').showModal();
+		$('reader').querySelector('.dialog-body').scrollTop = 0;
+	}
+	function random() {
+		const list = J.newest(D.entries);
+		if (!list.length) return;
+		const current = $('reader').open && randomMode ? $('reader-title').textContent : '';
+		let pick, tries = 0;
+		do { pick = list[Math.floor(Math.random() * list.length)]; } while (list.length > 1 && niceDate(pick.date, true) === current && ++tries < 10);
+		read(pick, true);
+	}
+	$('random').addEventListener('click', random);
+	$('reader-another').addEventListener('click', random);
+
+	// ── History ──────────────────────────────────
+
+	let count = 30;
+	const monthName = m => new Date(m + '-15T12:00').toLocaleDateString('en-CA', { month: 'long', year: 'numeric' });
+	function matches() {
+		const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean);
+		const pick = $('filter-emoji').value, least = Number($('filter-rating').value);
+		return J.newest(D.entries).filter(e => {
+			if (pick && e.emoji !== pick) return false;
+			if (least && e.rating < least) return false;
+			const hay = (e.title + ' ' + e.text).toLowerCase();
+			return words.every(w => hay.includes(w));
+		});
+	}
+
+	function renderFilters() {
+		const used = {};
+		for (const e of Object.values(D.entries)) if (e.emoji) used[e.emoji] = (used[e.emoji] || 0) + 1;
+		const pick = $('filter-emoji').value;
+		$('filter-emoji').replaceChildren(el('option', { value: '', textContent: 'Any emoji' }),
+			...Object.keys(used).sort((a, b) => used[b] - used[a]).map(x => el('option', { value: x, textContent: `${x}  ${used[x]}`, selected: x === pick })));
+		const months = {};
+		for (const e of Object.values(D.entries)) months[e.date.slice(0, 7)] = (months[e.date.slice(0, 7)] || 0) + 1;
+		$('jump').replaceChildren(el('option', { value: '', textContent: 'Go to a month' }),
+			...Object.keys(months).sort().reverse().map(m => el('option', { value: m, textContent: `${monthName(m)} (${months[m]})` })));
+		$('jump').disabled = !Object.keys(months).length;
+	}
+
+	function renderHistory() {
+		renderFilters();
+		const list = matches(), filtering = $('search').value.trim() || $('filter-emoji').value || $('filter-rating').value;
+		$('found').textContent = filtering ? (list.length === 1 ? '1 entry' : `${list.length} entries`) : '';
+		$('random').disabled = !Object.keys(D.entries).length;
+		const shown = list.slice(0, count), out = [];
+		let month = '';
+		for (const e of shown) {
+			if (e.date.slice(0, 7) !== month) {
+				month = e.date.slice(0, 7);
+				out.push(el('h2', { className: 'month-name', id: 'month-' + month, textContent: monthName(month) }));
+			}
+			const button = el('button', { type: 'button', textContent: 'Edit' });
+			button.setAttribute('aria-label', `Edit ${niceDate(e.date)}`);
+			button.addEventListener('click', () => edit(e.date));
+			out.push(el('article', { className: 'jentry' },
+				el('div', { className: 'jentry-head' },
+					el('div', {},
+						el('span', { className: 'muted', textContent: niceDate(e.date, true) }),
+						...(e.emoji ? [el('span', { className: 'jentry-emoji', textContent: e.emoji })] : []),
+						...(e.rating ? [el('span', { className: 'star-text', textContent: starText(e.rating) })] : [])),
+					button),
+				...(e.title ? [el('b', { className: 'jentry-title', textContent: e.title })] : []),
+				el('p', { textContent: e.text })));
+		}
+		$('history').replaceChildren(...(out.length ? out : [el('p', { className: 'muted', textContent: Object.keys(D.entries).length ? 'Nothing matches.' : 'Nothing written yet.' })]));
+		$('more-history').hidden = list.length <= count;
+	}
+	let searchTimer;
+	$('search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { count = 30; renderHistory(); }, 150); });
+	for (const id of ['filter-emoji', 'filter-rating']) $(id).addEventListener('change', () => { count = 30; renderHistory(); });
+	$('more-history').addEventListener('click', () => { count += 30; renderHistory(); });
+	$('jump').addEventListener('change', () => {
+		const m = $('jump').value;
+		if (!m) return;
+		$('search').value = '';
+		$('filter-emoji').value = $('filter-rating').value = '';
+		const list = matches(), at = list.findIndex(e => e.date.slice(0, 7) === m);
+		count = Math.max(count, at + 30);
+		renderHistory();
+		$('jump').value = '';
+		const head = $('month-' + m);
+		if (head) head.scrollIntoView({ behavior: 'smooth' });
+	});
+
+	// ── Progress ─────────────────────────────────
+
+	function renderProgress() {
+		const all = J.newest(D.entries).reverse();
+		if (!all.length) {
+			$('calendar').replaceChildren(el('p', { className: 'muted', textContent: 'Write your first entry to see your progress here.' }));
+			for (const id of ['stats', 'chart', 'top-emojis']) $(id).replaceChildren();
+			$('chart-box').hidden = $('emoji-box').hidden = true;
+			return;
+		}
+		const t = today(), width = $('calendar').clientWidth || 600;
+		$('calendar').innerHTML = J.calendar(D.entries, t, width);  // only dates and numbers go in
+
+		const s = J.streaks(D.entries, t), year = t.slice(0, 4), days = new Set(all.map(e => e.date));
+		const thisYear = [...days].filter(d => d.startsWith(year)).length, sofar = J.day(t) - J.day(year + '-01-01') + 1;
+		const rated = all.filter(e => e.rating && J.day(t) - J.day(e.date) < 30);
+		const totalWords = all.reduce((n, e) => n + J.words(e.text), 0);
+		const stat = (title, value, sub) => el('div', {}, el('dt', { textContent: title }), el('dd', { textContent: value }), el('span', { className: 'muted', textContent: sub }));
+		const plural = (n, one, many) => `${n.toLocaleString('en-CA')} ${n === 1 ? one : many}`;
+		$('stats').replaceChildren(
+			stat('Streak', plural(s.current, 'day', 'days'), s.current ? 'in a row' : 'Write today to start one'),
+			stat('Longest streak', plural(s.longest, 'day', 'days'), 'in a row'),
+			stat('This year', plural(thisYear, 'day', 'days'), `of ${sofar} so far`),
+			stat('Entries', plural(days.size, 'day', 'days'), `since ${niceDate(all[0].date)}`),
+			stat('Average rating', rated.length ? `${(rated.reduce((n, e) => n + e.rating, 0) / rated.length).toFixed(1)} of 5` : 'None yet', 'last 30 days'),
+			stat('Words', totalWords.toLocaleString('en-CA'), `about ${Math.round(totalWords / days.size)} a day`),
+		);
+
+		const range = document.querySelector('[name=range]:checked').value, from = range === 'all' ? '' : J.addDays(t, -Number(range));
+		const ratings = all.filter(e => e.rating && e.date >= from);
+		$('chart-box').hidden = false;
+		if (ratings.length) $('chart').innerHTML = J.chart(ratings, $('chart').clientWidth || 600);
+		else $('chart').replaceChildren(el('p', { className: 'muted', textContent: 'No ratings in this time yet.' }));
+
+		const used = {};
+		for (const e of all) if (e.emoji) used[e.emoji] = (used[e.emoji] || 0) + 1;
+		const top = Object.keys(used).sort((a, b) => used[b] - used[a]).slice(0, 10);
+		$('emoji-box').hidden = !top.length;
+		$('top-emojis').replaceChildren(...top.map(x => el('li', {}, el('span', { className: 'jentry-emoji', textContent: x }), el('span', { textContent: used[x] }))));
+	}
+	document.querySelectorAll('[name=range]').forEach(r => r.addEventListener('change', renderProgress));
+	let resized;
+	addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { if (view() === 'progress') renderProgress(); }, 150); });
+
+	// ── Pop-ups ──────────────────────────────────
+
+	document.querySelectorAll('dialog').forEach(d => {
+		d.querySelector('[data-close]').addEventListener('click', () => d.close());
+		d.addEventListener('click', e => { if (e.target === d) d.close(); });
+	});
+	$('open-guide').addEventListener('click', () => $('guide').showModal());
+	$('open-settings').addEventListener('click', () => {
+		$('url').value = C.url;
+		$('key').value = C.key;
+		$('connect-status').textContent = connected() ? $('sync').textContent : '';
+		$('settings').showModal();
+	});
+
+	$('connect').addEventListener('click', async () => {
+		const url = $('url').value.trim(), key = $('key').value.trim();
+		if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) {
+			$('connect-status').textContent = 'That address doesn\u2019t look right. It starts with https://script.google.com/macros/s/ and ends with /exec.';
+			return;
+		}
+		if (!key) { $('connect-status').textContent = 'Paste in the key too.'; return; }
+		C = { url, key };
+		keepSheet();
+		$('connect-status').textContent = 'Connecting…';
+		await sync();
+		$('connect-status').textContent = problem ? $('sync').textContent : 'Connected. Your journal is syncing with your Sheet.';
+	});
+	$('disconnect').addEventListener('click', () => {
+		C = { url: '', key: '' };
+		keepSheet();
+		$('url').value = $('key').value = '';
+		problem = '';
+		$('connect-status').textContent = 'Disconnected on this device. Your entries stay here and in your Sheet.';
+		showSync();
+	});
+
+	$('copy-script').addEventListener('click', async () => {
+		const button = $('copy-script');
+		try {
+			const text = fetch('../assets/sheet-script.gs').then(r => { if (!r.ok) throw new Error(); return r.text(); });
+			if (window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(t => new Blob([t], { type: 'text/plain' })) })]);
+			else await navigator.clipboard.writeText(await text);
+			button.textContent = 'Copied';
+		} catch (e) {
+			button.textContent = 'Couldn\u2019t copy';
+			open('../assets/sheet-script.gs', '_blank', 'noopener');
+		}
+		setTimeout(() => { button.textContent = 'Copy the script'; }, 2000);
+	});
+
+	$('export').addEventListener('click', () => {
+		const cell = v => /[",\n\r]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+		const lines = [J.COLUMNS.map(c => c[0])].concat(J.newest(D.entries).reverse().map(J.row));
+		const link = el('a', { href: URL.createObjectURL(new Blob(['\ufeff' + lines.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' })), download: `journal-${today()}.csv` });
+		link.click();
+		setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+	});
+
+	// ── Starting up ──────────────────────────────
+
+	function renderAll() {
+		if (view() === 'log') { if (touched) { renderEmojis(); renderMemories(); } else loadDate(); }  // never wipe what you're typing
+		if (view() === 'history') renderHistory();
+		if (view() === 'progress') renderProgress();
+	}
+
+	$('date').value = today();
+	$('date').max = today();
+	loadDate();
+	showSync();
+	sync();
+	addEventListener('online', sync);
+	addEventListener('pagehide', () => { if (touched) { clearTimeout(draftTimer); saveDraft(); } });
+	document.addEventListener('visibilitychange', () => {
+		if (document.hidden) { if (touched) { clearTimeout(draftTimer); saveDraft(); } return; }
+		if ($('date').max !== today()) $('date').max = today();
+		if (Date.now() - D.lastSync > 60000) sync();
+	});
+})();
+		</script>
+	</body>
+</html>

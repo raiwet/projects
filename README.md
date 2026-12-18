@@ -8,6 +8,7 @@ main, folder: /docs). This README isn't on the website.
 | Tool | Folder |
 |---|---|
 | [Coordinate converter](https://raiwet.ca/tools/coordinate-converter/) | `docs/coordinate-converter/` |
+| [Journal](https://raiwet.ca/tools/journal/) | `docs/journal/` |
 | [Link cleaner](https://raiwet.ca/tools/link-cleaner/) | `docs/link-cleaner/` |
 | [Password generator](https://raiwet.ca/tools/password-generator/) | `docs/password-generator/` |
 | [QR code maker](https://raiwet.ca/tools/qr-code-maker/) | `docs/qr-code-maker/` |
@@ -28,6 +29,9 @@ The workout and weight trackers save to one Google Sheet through
 `docs/assets/sheet-script.gs`, which you paste into the Sheet's Apps Script
 (the steps are in either tracker's Guide). Each tool keeps its own tabs, and
 they share the address and key, so connecting one connects both on that device.
+
+The journal uses the same script in a Sheet of its own, with its own address
+and key (kept in localStorage as `journal-sheet`).
 
 ## Two looks
 
