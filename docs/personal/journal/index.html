@@ -36,7 +36,15 @@
 			.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; margin: 0.8rem 0 1.4rem; }
 			.bar .sync { flex: 1 1 12rem; margin: 0; font-size: 0.95rem; line-height: 1.4; }
 			/* Settings and Guide, under everything */
-			.foot { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 2.4rem; }
+			.foot { position: relative; display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 2.4rem; }
+			/* A bubble above Settings until a Sheet is connected */
+			.nudge { position: absolute; bottom: calc(100% + 0.9rem); left: 0; z-index: 2; width: min(22rem, 100%); box-sizing: border-box; padding: 0.8rem 2.4rem 0.8rem 1rem; border-radius: 16px; background: var(--brand); color: var(--brand-ink); box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); font-size: 0.95rem; line-height: 1.45; }
+			.nudge[hidden] { display: none; }
+			.nudge::after { content: ""; position: absolute; top: 100%; left: 2.2rem; border: 9px solid transparent; border-top-color: var(--brand); }
+			.nudge p { margin: 0; }
+			.nudge p + p { margin-top: 0.35rem; font-weight: 600; }
+			.tool .nudge button.link { color: inherit; text-decoration-color: currentColor; }
+			.tool .nudge .nudge-close { position: absolute; top: 0.3rem; right: 0.3rem; width: 32px; min-height: 32px; padding: 0; border: 0; border-radius: 16px; background: none; color: inherit; font-size: 1.3rem; line-height: 1; }
 			.tool .foot button { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 40px; padding: 0.2rem 1.1rem 0.2rem 0.9rem; }
 			.foot svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -342,6 +350,11 @@
 			</section>
 
 			<div class="foot">
+				<div class="nudge" id="nudge" role="note" hidden>
+					<p>Connect a Google Sheet, so everything is saved there and on your other devices.</p>
+					<p><button type="button" class="link" id="nudge-settings">Open Settings</button> · <button type="button" class="link" data-open-guide>How to set it up</button></p>
+					<button type="button" class="nudge-close" id="nudge-close" aria-label="Hide this">×</button>
+				</div>
 				<button type="button" id="open-settings"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
 				<button type="button" id="open-guide"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><span>Guide</span></button>
 			</div>
@@ -776,6 +789,7 @@ const J = (function () {
 		else if (problem) text = `Couldn't sync: ${problem}.`;
 		else text = waiting ? `${changes} waiting to sync.` : 'Synced with your Sheet.';
 		$('sync').textContent = text;
+		showNudge();
 	}
 
 	// ── Views ────────────────────────────────────
@@ -1189,6 +1203,19 @@ const J = (function () {
 	document.querySelectorAll('[name=range]').forEach(r => r.addEventListener('change', renderProgress));
 	let resized;
 	addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { if (view() === 'progress') renderProgress(); }, 150); });
+
+	// ── A bubble above Settings until a Sheet is connected ──
+
+	function showNudge() {
+		let hidden = false;
+		try { hidden = sessionStorage.getItem('nudge:' + location.pathname) === '1'; } catch (e) {}
+		$('nudge').hidden = connected() || hidden;
+	}
+	$('nudge-close').addEventListener('click', () => {
+		try { sessionStorage.setItem('nudge:' + location.pathname, '1'); } catch (e) {}
+		$('nudge').hidden = true;
+	});
+	$('nudge-settings').addEventListener('click', () => $('open-settings').click());
 
 	// ── Pop-ups ──────────────────────────────────
 
