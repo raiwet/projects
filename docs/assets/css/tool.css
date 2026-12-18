@@ -13,6 +13,7 @@
 	--pill-bg: color-mix(in srgb, var(--brand-soft) 20%, var(--bg));
 	/* Quieter text: grey with a tint of the tool's colour, like the site's */
 	--text-muted: color-mix(in srgb, var(--brand) 40%, #595959);
+	--box-radius: 10px;  /* corners of boxes you type in; buttons and choices stay round */
 	--box-bg: var(--bg);  /* inside boxes you type in */
 	color-scheme: light dark;
 }
@@ -62,7 +63,7 @@ html body { padding-bottom: 0; }  /* the site leaves room for its footer, which 
 	min-height: 48px;
 	padding: 0 1.1rem;
 	border: 2px solid var(--brand);
-	border-radius: 24px;
+	border-radius: var(--box-radius);
 	background: var(--box-bg);
 	color: var(--text);
 	font: inherit;
@@ -79,7 +80,7 @@ html body { padding-bottom: 0; }  /* the site leaves room for its footer, which 
 	background-size: 12px 8px;
 	cursor: pointer;
 }
-.tool textarea:not([type]) { display: block; padding: 0.8rem 1.1rem; border-radius: 20px; line-height: 1.5; resize: vertical; }
+.tool textarea:not([type]) { display: block; padding: 0.8rem 1.1rem; border-radius: var(--box-radius); line-height: 1.5; resize: vertical; }
 
 /* ── Buttons ──────────────────────────────────── */
 
