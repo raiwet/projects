@@ -987,7 +987,7 @@ const S = (function () {
 		$('hours-label').textContent = fixed ? 'Hours (optional)' : 'Hours';
 		$('ethics-box').hidden = !c || !c.verifiable;
 		if (c && !c.verifiable) $('ethics').checked = false;
-		$('verif-label').firstChild.textContent = c && c.verifiable ? 'Proof of completion ' : 'Notes on proof ';
+		$('verif-label').firstChild.textContent = c && !c.verifiable ? 'Notes on proof ' : 'Proof of completion ';
 		const e = formEntry();
 		$('credits-line').textContent = c ? (R.credits(e) ? `${plural(R.credits(e), 'credit', 'credits')}${fixed ? ` for a ${k.name.toLowerCase()}` : ''}${k && k.cap ? `, at most ${k.cap} a year` : ''}.` : (c.id === 'technical' && !k ? 'Pick what kind, for its credits.' : 'Fill in the hours for its credits.')) : '';
 	}
