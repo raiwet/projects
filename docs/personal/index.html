@@ -3,9 +3,9 @@
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-		<title>Health • Michael Raiwet</title>
+		<title>Personal • Michael Raiwet</title>
 		<meta name="robots" content="noindex">
-		<meta name="description" content="Health tools by Michael Raiwet">
+		<meta name="description" content="Personal projects by Michael Raiwet">
 
 		<!-- Colours, nav and footer are shared with raiwet.ca -->
 		<link rel="stylesheet" href="/assets/css/schemes.css">
@@ -22,46 +22,53 @@
 		<meta property="og:type" content="website">
 		<meta property="og:site_name" content="Michael Raiwet">
 		<meta property="og:locale" content="en_CA">
-		<meta property="og:url" content="https://raiwet.ca/tools/health/">
-		<meta property="og:title" content="Health • Michael Raiwet">
-		<meta property="og:description" content="Health tools by Michael Raiwet">
+		<meta property="og:url" content="https://raiwet.ca/projects/personal/">
+		<meta property="og:title" content="Personal • Michael Raiwet">
+		<meta property="og:description" content="Personal projects by Michael Raiwet">
 		<meta property="og:image" content="https://raiwet.ca/assets/png/mr-logo-og.png">
 		<meta property="og:image:width" content="1200">
 		<meta property="og:image:height" content="630">
 		<meta property="og:image:alt" content="Michael Raiwet logo">
 
 		<style>
-			/* The way back, matching All playlists on a playlist */
-			.now a.back { display: inline-flex; align-items: center; gap: 0.4rem; margin-bottom: 1.5rem; padding: 0.35rem 0.95rem; border: 2px solid var(--pill-bg); border-radius: 20px; background: var(--pill-bg); color: color-mix(in srgb, var(--brand) 85%, #000000); font-size: 0.9rem; line-height: 1.4; white-space: nowrap; text-decoration: none; transition: all 0.3s; }
-			.now a.back:hover { border-color: var(--brand); background: var(--brand); color: var(--brand-ink); }
 			.now h1 { margin-bottom: 2rem; }
 			.tool { position: relative; display: flex; align-items: flex-start; gap: 1.1rem; }
 			.tool img { flex: none; }
 			.tool h2 { margin-bottom: 0.3rem; }
 			.tool h2 a { text-decoration: none; transition: color 0.2s; }
 			.tool:hover h2 a { color: var(--brand); }
-			.tool h2 a::after { content: ""; position: absolute; inset: 0; }  /* the whole row opens the tool */
+			.tool h2 a::after { content: ""; position: absolute; inset: 0; }  /* the whole row opens it */
+			/* The way back, matching All playlists on a playlist */
+			.now a.back { display: inline-flex; align-items: center; gap: 0.4rem; margin-bottom: 1.5rem; padding: 0.35rem 0.95rem; border: 2px solid var(--pill-bg); border-radius: 20px; background: var(--pill-bg); color: color-mix(in srgb, var(--brand) 85%, #000000); font-size: 0.9rem; line-height: 1.4; white-space: nowrap; text-decoration: none; transition: all 0.3s; }
+			.now a.back:hover { border-color: var(--brand); background: var(--brand); color: var(--brand-ink); }
 		</style>
 	</head>
 	<body class="current-page">
 		<nav class="nav" id="site-nav" data-logo></nav>
 
 		<main class="now">
-			<a class="back" href="../"><svg class="fa fa-chevron-left" viewBox="0 0 320 512" aria-hidden="true"><path d="M9 233Q0 243 0 256Q0 269 9 279L201 471Q211 480 224 480Q237 480 247 471Q256 461 256 448Q256 435 247 425L77 256L247 87Q256 77 256 64Q256 51 247 41Q237 32 224 32Q211 32 201 41L9 233Z"/></svg>All tools</a>
-			<h1>Health</h1>
+			<a class="back" href="../"><svg class="fa fa-chevron-left" viewBox="0 0 320 512" aria-hidden="true"><path d="M9 233Q0 243 0 256Q0 269 9 279L201 471Q211 480 224 480Q237 480 247 471Q256 461 256 448Q256 435 247 425L77 256L247 87Q256 77 256 64Q256 51 247 41Q237 32 224 32Q211 32 201 41L9 233Z"/></svg>All projects</a>
+			<h1>Personal</h1>
 
-			<!-- One section per tool, A to Z. Each tool keeps its own address, like /tools/weight-tracker/. -->
+			<!-- One section per project, A to Z. -->
 			<section class="tool">
-				<img src="../weight-tracker/icon.svg" alt="" width="52" height="52">
+				<img src="journal/icon.svg" alt="" width="52" height="52">
 				<div>
-					<h2><a href="../weight-tracker/">Weight tracker</a></h2>
+					<h2><a href="journal/">Journal</a></h2>
+					<p>A line or two a day, saved to your own Google Sheet.</p>
+				</div>
+			</section>
+			<section class="tool">
+				<img src="weight-tracker/icon.svg" alt="" width="52" height="52">
+				<div>
+					<h2><a href="weight-tracker/">Weight tracker</a></h2>
 					<p>Tracks your weight, BMI and goal in your own Google Sheet.</p>
 				</div>
 			</section>
 			<section class="tool">
-				<img src="../workout-tracker/icon.svg" alt="" width="52" height="52">
+				<img src="workout-tracker/icon.svg" alt="" width="52" height="52">
 				<div>
-					<h2><a href="../workout-tracker/">Workout tracker</a></h2>
+					<h2><a href="workout-tracker/">Workout tracker</a></h2>
 					<p>Logs workouts to your own Google Sheet and charts your progress.</p>
 				</div>
 			</section>

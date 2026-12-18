@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <!--
-	Link cleaner: raiwet.ca/tools/link-cleaner/
+	Link cleaner: raiwet.ca/projects/tools/link-cleaner/
 	Takes the tracking codes and detours out of links.
 
 	Everything happens on your device. Links are never sent or saved, and the
 	Content-Security-Policy below stops the page from making data requests.
 
-	/tools/link-cleaner/?plain#LINK  shows only the cleaned link (for Apple
+	/projects/tools/link-cleaner/?plain#LINK  shows only the cleaned link (for Apple
 	Shortcuts). LINK has to be URL encoded.
 
 	To add a tracking code or a site, edit the lists at the top of the script.
@@ -22,15 +22,15 @@
 		<link rel="icon" type="image/png" sizes="192x192" href="icon.png">  <!-- home screens need a PNG -->
 		<link rel="icon" type="image/svg+xml" href="icon.svg">
 		<link rel="apple-touch-icon" href="icon.png">
-		<link rel="stylesheet" href="../assets/scroll.css">
-		<link rel="stylesheet" href="../assets/tool.css">
+		<link rel="stylesheet" href="../../assets/scroll.css">
+		<link rel="stylesheet" href="../../assets/tool.css">
 		<style>
 			/* The tool's own colours. look.js swaps in the site's when you come from raiwet.ca. */
 			:where(html) { --brand: #1463c7; }
 			@media (prefers-color-scheme: dark) { :where(html) { --brand: #6cabff; } }
 			#out { background: var(--pill-bg); border-color: transparent; }
 		</style>
-		<script src="../assets/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
+		<script src="../../assets/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
 	</head>
 	<body>
 		<!-- The page itself. It's a template so that ?plain can skip it. -->
@@ -73,7 +73,7 @@
 					<p>In the Shortcuts app, make a shortcut with these actions, in order. In its details, turn on <b>Show in Share Sheet</b>.</p>
 					<ol>
 						<li><b>URL Encode</b>: the Shortcut Input</li>
-						<li><b>URL</b>: <code>https://raiwet.ca/tools/link-cleaner/?plain#</code> with the <b>URL Encoded Text</b> right after it</li>
+						<li><b>URL</b>: <code>https://raiwet.ca/projects/tools/link-cleaner/?plain#</code> with the <b>URL Encoded Text</b> right after it</li>
 						<li><b>Get Contents of Web Page</b></li>
 						<li><b>Get Text from Input</b></li>
 						<li><b>Copy to Clipboard</b></li>

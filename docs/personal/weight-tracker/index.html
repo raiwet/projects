@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <!--
-	Weight tracker: raiwet.ca/tools/weight-tracker/
+	Weight tracker: raiwet.ca/projects/personal/weight-tracker/
 	Logs daily weight with BMI, a 7-day average, trends and goal stats. Saves on
 	the device first, then to its own Google Sheet
-	(../assets/sheet-script.gs), in the tabs "Body weight" and "Weight settings".
+	(../../assets/sheet-script.gs), in the tabs "Body weight" and "Weight settings".
 -->
 <html lang="en">
 	<head>
@@ -17,8 +17,8 @@
 		<link rel="icon" type="image/png" sizes="192x192" href="icon.png">  <!-- home screens need a PNG -->
 		<link rel="icon" type="image/svg+xml" href="icon.svg">
 		<link rel="apple-touch-icon" href="icon.png">
-		<link rel="stylesheet" href="../assets/scroll.css">
-		<link rel="stylesheet" href="../assets/tool.css">
+		<link rel="stylesheet" href="../../assets/scroll.css">
+		<link rel="stylesheet" href="../../assets/tool.css">
 		<style>
 			/* The tool's own colours. look.js swaps in the site's when you come from raiwet.ca. */
 			:where(html) { --brand: #b06a0b; }
@@ -140,7 +140,7 @@
 			.cols dd { margin: 0 0 0.5rem; }
 			.height-ft { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 		</style>
-		<script src="../assets/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
+		<script src="../../assets/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
 	</head>
 	<body>
 		<nav class="nav" id="site-nav" data-logo></nav>
@@ -1171,13 +1171,13 @@ const B = (function () {
 	$('copy-script').addEventListener('click', async () => {
 		const button = $('copy-script');
 		try {
-			const text = fetch('../assets/sheet-script.gs').then(r => { if (!r.ok) throw new Error(); return r.text(); });
+			const text = fetch('../../assets/sheet-script.gs').then(r => { if (!r.ok) throw new Error(); return r.text(); });
 			if (window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(t => new Blob([t], { type: 'text/plain' })) })]);
 			else await navigator.clipboard.writeText(await text);
 			button.textContent = 'Copied';
 		} catch (e) {
 			button.textContent = 'Couldn\u2019t copy';
-			open('../assets/sheet-script.gs', '_blank', 'noopener');
+			open('../../assets/sheet-script.gs', '_blank', 'noopener');
 		}
 		setTimeout(() => { button.textContent = 'Copy the script'; }, 2000);
 	});

@@ -1,35 +1,44 @@
-# tools
+# projects
 
-Michael Raiwet's little web tools: [raiwet.ca/tools](https://raiwet.ca/tools/).
+Michael Raiwet's projects: [raiwet.ca/projects](https://raiwet.ca/projects/).
 
 GitHub Pages publishes only the `docs/` folder (Settings → Pages → Branch:
 main, folder: /docs). This README isn't on the website.
 
-| Tool | Folder |
-|---|---|
-| [Coordinate converter](https://raiwet.ca/tools/coordinate-converter/) | `docs/coordinate-converter/` |
-| [Health](https://raiwet.ca/tools/health/) | `docs/health/`, a page listing the two trackers |
-| [Journal](https://raiwet.ca/tools/journal/) | `docs/journal/` |
-| [Link cleaner](https://raiwet.ca/tools/link-cleaner/) | `docs/link-cleaner/` |
-| [Password generator](https://raiwet.ca/tools/password-generator/) | `docs/password-generator/` |
-| [QR code maker](https://raiwet.ca/tools/qr-code-maker/) | `docs/qr-code-maker/` |
-| [Text cleaner](https://raiwet.ca/tools/text-cleaner/) | `docs/text-cleaner/` |
-| [Weight tracker](https://raiwet.ca/tools/weight-tracker/) | `docs/weight-tracker/` |
-| [Workout tracker](https://raiwet.ca/tools/workout-tracker/) | `docs/workout-tracker/` |
+`docs/index.html` is the Projects page, laid out like the Contact page, with a
+section for each group. Each group has a page listing what's in it.
 
-## Adding a tool
+| Group | Project | Folder |
+|---|---|---|
+| Personal | [Journal](https://raiwet.ca/projects/personal/journal/) | `docs/personal/journal/` |
+| Personal | [Weight tracker](https://raiwet.ca/projects/personal/weight-tracker/) | `docs/personal/weight-tracker/` |
+| Personal | [Workout tracker](https://raiwet.ca/projects/personal/workout-tracker/) | `docs/personal/workout-tracker/` |
+| Work | [Coordinate converter](https://raiwet.ca/projects/work/coordinate-converter/) | `docs/work/coordinate-converter/` |
+| Work | Resume (a link to raiwet.ca/resume) | listed in `docs/work/index.html` |
+| Tools | [Link cleaner](https://raiwet.ca/projects/tools/link-cleaner/) | `docs/tools/link-cleaner/` |
+| Tools | [Password generator](https://raiwet.ca/projects/tools/password-generator/) | `docs/tools/password-generator/` |
+| Tools | [QR code maker](https://raiwet.ca/projects/tools/qr-code-maker/) | `docs/tools/qr-code-maker/` |
+| Tools | [Text cleaner](https://raiwet.ca/projects/tools/text-cleaner/) | `docs/tools/text-cleaner/` |
 
-1. Make a folder in `docs/` with an `index.html` inside. The folder's name is
-   its address: `docs/my-tool/` becomes raiwet.ca/tools/my-tool/.
-2. Add it to the list in `docs/index.html` by copying a `<section>`.
+Shared files are in `docs/assets/`, so pages two folders down link to
+`../../assets/`.
+
+## Adding a project
+
+1. Make a folder inside a group, with an `index.html` in it. Its place is its
+   address: `docs/tools/my-tool/` becomes raiwet.ca/projects/tools/my-tool/.
+2. Add it to that group's `index.html` by copying a `<section>`.
 3. Add it to the table above.
 
-## Personal tools
+To add a group, make a folder with its own `index.html` (copy one of the
+others), and add a `<section>` for it on `docs/index.html`.
 
-The journal and Health (`docs/health/`, a page listing both trackers) are marked
-`class="tool personal"` on the Tools page, so they're hidden until you tap the heart in the footer. Tapping it again
-hides them. The choice is kept on each device (localStorage `tools-personal`).
-Their pages also have `noindex`, so search engines leave them out.
+## Personal
+
+Personal is hidden on the Projects page until you tap the heart in the footer.
+Tapping it again hides it. The choice is kept on each device (localStorage
+`tools-personal`). The Personal pages also have `noindex`, so search engines
+leave them out.
 
 ## Google Sheet
 
