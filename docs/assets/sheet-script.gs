@@ -1,11 +1,11 @@
 /*
 	Google Sheet script for raiwet.ca/tools
 
-	Lets the tools save to and read from this Sheet. Each tool keeps its own
-	tabs, so they all share this Sheet and this script:
+	Lets a tool save to and read from this Sheet. Each tool gets a Sheet of its
+	own, with this same script, and keeps its data in these tabs:
 	  Workout tracker: "Sets" and "Exercises"
 	  Weight tracker: "Body weight" and "Weight settings"
-	  Journal: "Journal" (best in a Sheet of its own)
+	  Journal: "Journal"
 
 	How to set it up is in each tool's Guide.
 */

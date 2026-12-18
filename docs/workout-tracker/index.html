@@ -460,14 +460,7 @@ const W = (function () {
 	try { D = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
 	D = Object.assign({ entries: {}, exercises: W.STARTERS.slice(), queue: [], lastSync: 0 }, D || {});
 	D.settings = Object.assign({ url: '', key: '', unit: 'kg', stepKg: 2.5, stepLb: 5 }, D.settings || {});
-	// The Sheet address and key are shared with the other tools that use the Sheet
-	const SHARED = 'tools-sheet';
-	try {
-		const shared = JSON.parse(localStorage.getItem(SHARED));
-		if (shared && shared.url) Object.assign(D.settings, { url: shared.url, key: shared.key });
-		else if (D.settings.url) localStorage.setItem(SHARED, JSON.stringify({ url: D.settings.url, key: D.settings.key }));
-	} catch (e) {}
-	const share = () => { try { localStorage.setItem(SHARED, JSON.stringify({ url: D.settings.url, key: D.settings.key })); } catch (e) {} };
+	// The Sheet address and key are this tracker's own; each tool has its own Sheet
 	const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(D)); } catch (e) { say('This device is out of room, so this wasn\u2019t saved.'); } };
 
 	function queue(op) {
@@ -837,7 +830,6 @@ const W = (function () {
 		if (!key) { $('connect-status').textContent = 'Paste in the key too.'; return; }
 		Object.assign(D.settings, { url, key });
 		keep();
-		share();
 		$('connect-status').textContent = 'Connecting…';
 		await sync();
 		$('connect-status').textContent = problem ? $('sync').textContent : 'Connected. Your workouts are syncing with your Sheet.';
@@ -845,7 +837,6 @@ const W = (function () {
 	$('disconnect').addEventListener('click', () => {
 		Object.assign(D.settings, { url: '', key: '' });
 		keep();
-		share();
 		$('url').value = $('key').value = '';
 		problem = '';
 		$('connect-status').textContent = 'Disconnected. Your workouts stay on this device and in your Sheet.';

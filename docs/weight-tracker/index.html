@@ -2,7 +2,7 @@
 <!--
 	Weight tracker: raiwet.ca/tools/weight-tracker/
 	Logs daily weight with BMI, a 7-day average, trends and goal stats. Saves on
-	the device first, then to the same Google Sheet as the workout tracker
+	the device first, then to its own Google Sheet
 	(../assets/sheet-script.gs), in the tabs "Body weight" and "Weight settings".
 -->
 <html lang="en">
@@ -197,7 +197,7 @@
 				<div class="dialog-head"><h2 id="settings-title">Settings</h2><button type="button" data-close>Done</button></div>
 				<div class="dialog-body">
 					<h3 style="margin-top: 0">Google Sheet</h3>
-					<p class="muted">The same address and key as the workout tracker. Connecting here connects both on this device.</p>
+					<p class="muted">Your weight tracker's own Sheet, apart from the workout tracker's. The Guide shows how to set it up.</p>
 					<div><label for="url">Script address</label><input id="url" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
 					<div><label for="key">Key</label><input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
 					<div class="row"><button type="button" class="main" id="connect">Connect</button><button type="button" id="disconnect">Disconnect</button></div>
@@ -257,14 +257,14 @@
 					<p>Weigh-ins save on this device right away, even offline, and go to your Google Sheet when you're online. They go in a tab called "Body weight", and your height and goal in "Weight settings".</p>
 
 					<h3>Setting up your Google Sheet</h3>
-					<p>If you've set up the workout tracker, you're done: use the same address and key.</p>
+					<p>Use a new Sheet for your weight, apart from the workout tracker's. The script is the same one.</p>
 					<ol>
 						<li>Make a new Google Sheet, at <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a>.</li>
 						<li>Choose <b>Extensions → Apps Script</b>. Delete what's there and paste in the script. <button type="button" id="copy-script" style="display: inline-flex; min-height: 36px; margin-top: 0.4rem">Copy the script</button></li>
 						<li>Save, pick <b>setup</b> beside <b>Run</b>, and tap Run. Allow it (choose <b>Advanced → Go to … (unsafe)</b>, since Google hasn't reviewed your own script).</li>
 						<li>Copy the key from the <b>Execution log</b>.</li>
 						<li>Choose <b>Deploy → New deployment → Web app</b>, with <b>Execute as</b> Me and <b>Who has access</b> Anyone. Copy the address.</li>
-						<li>Paste the address and key into Settings and tap Connect.</li>
+						<li>Paste the address and key into Settings and tap Connect. Do this once on each device.</li>
 					</ol>
 
 					<h3>Privacy</h3>
@@ -410,7 +410,7 @@ const B = (function () {
 		<script>
 (function () {
 	const $ = id => document.getElementById(id);
-	const STORE = 'weight-tracker', SHARED = 'tools-sheet';
+	const STORE = 'weight-tracker', SHEET = 'weight-sheet';  // its own Sheet, apart from the workout tracker's
 	const today = () => new Date().toLocaleDateString('en-CA');
 	const niceDate = (d, long) => new Date(d + 'T12:00').toLocaleDateString('en-CA', { weekday: long ? 'short' : undefined, month: 'short', day: 'numeric', year: d.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' });
 	const uuid = () => crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -423,10 +423,17 @@ const B = (function () {
 	try { D = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
 	D = Object.assign({ entries: {}, profile: {}, queue: [], lastSync: 0 }, D || {});
 	D.settings = Object.assign({ unit: 'kg', heightUnit: 'cm' }, D.settings || {});
-	let C = { url: '', key: '' };  // shared with the workout tracker
-	try { C = Object.assign(C, JSON.parse(localStorage.getItem(SHARED))); } catch (e) {}
+	let C = { url: '', key: '' };
+	try {
+		// Both trackers used to share one connection: carry it over once, so nothing stops syncing
+		if (!localStorage.getItem(SHEET) && localStorage.getItem('tools-sheet')) {
+			localStorage.setItem(SHEET, localStorage.getItem('tools-sheet'));
+			localStorage.removeItem('tools-sheet');
+		}
+		C = Object.assign(C, JSON.parse(localStorage.getItem(SHEET)));
+	} catch (e) {}
 	const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(D)); } catch (e) { say('This device is out of room, so this wasn\u2019t saved.'); } };
-	const share = () => { try { localStorage.setItem(SHARED, JSON.stringify(C)); } catch (e) {} };
+	const share = () => { try { localStorage.setItem(SHEET, JSON.stringify(C)); } catch (e) {} };
 	function queue(op) {
 		D.queue = D.queue.filter(o => !(o.type === 'profile' && op.type === 'profile') && !(o.id && o.id === op.id));
 		D.queue.push(op);
@@ -732,7 +739,7 @@ const B = (function () {
 		share();
 		$('url').value = $('key').value = '';
 		problem = '';
-		$('connect-status').textContent = 'Disconnected on this device, for both trackers. Your data stays here and in your Sheet.';
+		$('connect-status').textContent = 'Disconnected on this device. Your weigh-ins stay here and in your Sheet.';
 		showSync();
 	});
 

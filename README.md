@@ -32,13 +32,11 @@ Their pages also have `noindex`, so search engines leave them out.
 
 ## Google Sheet
 
-The workout and weight trackers save to one Google Sheet through
-`docs/assets/sheet-script.gs`, which you paste into the Sheet's Apps Script
-(the steps are in either tracker's Guide). Each tool keeps its own tabs, and
-they share the address and key, so connecting one connects both on that device.
-
-The journal uses the same script in a Sheet of its own, with its own address
-and key (kept in localStorage as `journal-sheet`).
+The workout tracker, weight tracker and journal each save to a Google Sheet of
+their own, through the same `docs/assets/sheet-script.gs`, which you paste into
+each Sheet's Apps Script (the steps are in each tool's Guide). Each keeps its own
+address and key on the device: the workout tracker in its settings, the others
+in localStorage as `weight-sheet` and `journal-sheet`.
 
 ## Two looks
 
