@@ -13,7 +13,9 @@ it in on the Projects page and at the top of the group's own page.
 
 | Group | Project | Folder |
 |---|---|---|
+| Personal | Dischorus (a link to dischorus.com) | listed in `docs/personal/index.html` |
 | Personal | [Journal](https://raiwet.ca/projects/personal/journal/) | `docs/personal/journal/` |
+| Personal | Playlists (a link to raiwet.ca/playlists) | listed in `docs/personal/index.html` |
 | Personal | [Weight tracker](https://raiwet.ca/projects/personal/weight-tracker/) | `docs/personal/weight-tracker/` |
 | Personal | [Workout tracker](https://raiwet.ca/projects/personal/workout-tracker/) | `docs/personal/workout-tracker/` |
 | Work | [Coordinate converter](https://raiwet.ca/projects/work/coordinate-converter/) | `docs/work/coordinate-converter/` |
