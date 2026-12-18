@@ -25,9 +25,9 @@
 			@media (prefers-color-scheme: dark) { :where(html) { --brand: #5ccfd9; } }
 			.tool .logo { margin-bottom: 1rem; }
 			.tool h1 { margin-bottom: 1.2rem; }
-			.tool input[type="date"] { box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 1.1rem; border: 2px solid var(--brand); border-radius: 24px; background: var(--bg); color: var(--text); font: inherit; font-size: 1rem; -webkit-appearance: none; appearance: none; }
+			.tool input[type="date"] { box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 1.1rem; border: 2px solid var(--brand); border-radius: 24px; background: var(--box-bg); color: var(--text); font: inherit; font-size: 1rem; -webkit-appearance: none; appearance: none; }
 			.tool input[type="date"]::-webkit-date-and-time-value { text-align: left; }
-			.tool input[type="number"] { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 1rem; border: 2px solid var(--brand); border-radius: 22px; background: var(--bg); color: var(--text); font: inherit; font-size: 1rem; }
+			.tool input[type="number"] { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 1rem; border: 2px solid var(--brand); border-radius: 22px; background: var(--box-bg); color: var(--text); font: inherit; font-size: 1rem; }
 			.tool h2 { margin: 0 0 0.6rem; font-size: 1.15rem; }
 			.tool section > * + * { margin-top: 1rem; }
 
@@ -95,6 +95,16 @@
 			.tool #text { min-height: 9rem; resize: none; overflow: hidden; }
 			.under { display: flex; justify-content: space-between; gap: 1rem; min-height: 1.4rem; margin-top: 0.35rem !important; font-size: 0.95rem !important; }
 
+			.form > * + * { margin-top: 1rem; }
+			.posted { padding: 1.1rem 1.2rem 0.3rem; border-radius: 20px; background: var(--pill-bg); }
+			.posted-top { display: flex; align-items: center; gap: 0.8rem; margin: 0 0 0.5rem !important; }
+			.posted h2 { margin: 0 0 0.3rem; font-size: 1.25rem; }
+			.posted-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+			.posted-when { margin: 0.6rem 0 0 !important; font-size: 0.95rem !important; }
+			.posted .row { margin-top: 0.9rem; }
+			.tool .posted button { flex: 0 1 10rem; background: var(--bg); }
+			.tool button.quiet { flex: 0 1 auto; border-color: transparent; color: var(--text-muted); font-weight: 400; text-decoration: underline; text-underline-offset: 0.2em; }
+
 			/* Emoji pills, then a dashed pill for your own */
 			.emoji-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 			.emoji-row .choices { display: contents; }  /* all six wrap together */
@@ -118,7 +128,7 @@
 			.star-row { display: inline-flex; gap: 1px; vertical-align: middle; }
 			.star-row svg { width: 16px; height: 16px; }
 			.star-row path { stroke-width: 2.2; }
-			.reader-top .star-row svg { width: 22px; height: 22px; }
+			:is(.reader-top, .posted-top) .star-row svg { width: 22px; height: 22px; }
 
 			/* Importing */
 			.drop { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 1.5rem; background: color-mix(in srgb, var(--bg) 80%, transparent); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); pointer-events: none; }
@@ -202,9 +212,17 @@
 
 			<!-- ── Write ───────────────────────────── -->
 			<section id="view-log">
-				<div class="editing" id="editing" hidden><span id="editing-text"></span></div>
 				<div class="drafted" id="draft" hidden><span id="draft-text"></span><button type="button" id="discard">Throw out</button></div>
 				<div><label for="date">Date</label><input id="date" type="date" style="max-width: 22rem"></div>
+
+				<!-- What you posted that day -->
+				<article class="posted" id="posted" hidden>
+					<div id="posted-body"></div>
+					<div class="row"><button type="button" id="edit">Edit</button></div>
+				</article>
+
+				<div class="form" id="form">
+				<div class="editing" id="editing" hidden><span id="editing-text"></span></div>
 				<div><label for="title">Title <span class="muted" style="font-weight: 400">(optional)</span></label><input id="title" type="text" maxlength="120" autocomplete="off"></div>
 				<div>
 					<label for="text">Entry</label>
@@ -227,8 +245,10 @@
 					<div class="rating-row"><div class="stars" id="stars" role="radiogroup" aria-labelledby="rating-label"></div><span class="muted" id="rating-text"></span></div>
 				</div>
 				<div class="row">
-					<button type="button" class="main" id="save">Save</button>
-					<button type="button" id="delete" hidden>Delete</button>
+					<button type="button" class="main" id="save">Post</button>
+					<button type="button" id="cancel" hidden>Cancel</button>
+				</div>
+				<div class="row" id="delete-row" hidden><button type="button" class="quiet" id="delete">Delete this entry</button></div>
 				</div>
 				<p class="status" id="status" role="status"></p>
 				<div class="memories" id="memories" hidden>
@@ -338,8 +358,8 @@
 					<p>Most days feel like nothing happened. Doing this every day trains you to notice the small moments, and over time it becomes a record of a life you'd otherwise forget.</p>
 
 					<h3>Writing</h3>
-					<p>One entry a day. Picking a day you've already written opens it to change. The title, emoji and rating are all optional.</p>
-					<p>What you type is kept as a draft on this device as you go, so closing the page or switching days won't lose it. It goes to your Sheet when you tap Save.</p>
+					<p>One entry a day. Write it and tap <b>Post</b>. After that, the day shows what you posted; tap <b>Edit</b> to change it, then <b>Save changes</b> or <b>Cancel</b>. Deleting is in Edit too. The title, emoji and rating are all optional.</p>
+					<p>What you type is kept as a draft on this device as you go, so closing the page or switching days won't lose it. It goes to your Sheet when you post or save.</p>
 
 					<h3>Stars</h3>
 					<p>Tap a star once for a full star, again for a half star, and a third time to clear the rating.</p>
@@ -708,13 +728,13 @@ const J = (function () {
 	}
 	document.querySelectorAll('[name=view]').forEach(r => r.addEventListener('change', showView));
 
-	// Open a day on the Log to write or change it
+	// Open a day on Write, ready to change
 	function edit(date) {
 		$('reader').close();
 		go('log');
 		$('date').value = date;
 		say('');
-		loadDate();
+		loadDate(true);
 		scrollTo({ top: 0, behavior: 'smooth' });
 	}
 
@@ -728,12 +748,18 @@ const J = (function () {
 	const same = (a, b) => a.title.trim() === b.title.trim() && a.text.trim() === b.text.trim() && a.emoji === b.emoji && (a.rating || 0) === (b.rating || 0);
 	const blank = { title: '', text: '', emoji: '', rating: 0 };
 
-	function loadDate() {
+	// A day you've posted shows the post, unless you're editing it (or left unsaved edits)
+	let changing = false;
+	function loadDate(change) {
 		const d = $('date').value || today(), e = onDate(d), saved = e || blank, draft = D.drafts[d];
 		editing = e ? e.id : null;
 		touched = false;
 		const use = draft && !same(draft, saved) ? draft : saved;
 		if (draft && use === saved) { delete D.drafts[d]; keep(); }
+		changing = !!e && (change === true || use === draft);
+		$('posted').hidden = !e || changing;
+		$('form').hidden = !!e && !changing;
+		if (e) renderPosted(e);
 		$('title').value = use.title;
 		$('text').value = use.text;
 		emoji = use.emoji;
@@ -744,14 +770,32 @@ const J = (function () {
 		renderStars();
 		requestAnimationFrame(() => fit($('text')));
 		countWords();
-		$('editing').hidden = !e;
-		if (e) $('editing-text').textContent = `You wrote this on ${niceDate(d, true)}. Saving changes it.`;
+		$('editing').hidden = !changing;
+		if (changing) $('editing-text').textContent = `Editing your entry from ${niceDate(d, true)}.`;
 		$('draft').hidden = use !== draft;
 		if (use === draft) $('draft-text').textContent = `Picked up your unsaved draft from ${new Date(draft.at).toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`.replace('..', '.');
-		$('save').textContent = e ? 'Save changes' : 'Save';
-		$('delete').hidden = !e;
+		$('save').textContent = e ? 'Save changes' : 'Post';
+		$('cancel').hidden = $('delete-row').hidden = !e;
 		renderMemories();
 	}
+
+	function renderPosted(e) {
+		const when = e.updated && e.updated !== e.logged ? `Posted ${niceDate(new Date(e.logged).toLocaleDateString('en-CA'))}, edited ${new Date(e.updated).toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : e.logged ? `Posted ${new Date(e.logged).toLocaleString('en-CA', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}` : '';
+		$('posted-body').replaceChildren(
+			...(e.emoji || e.rating ? [el('p', { className: 'posted-top' }, ...(e.emoji ? [el('span', { className: 'big-emoji', textContent: e.emoji })] : []), ...(e.rating ? [starRow(e.rating)] : []))] : []),
+			...(e.title ? [el('h2', { textContent: e.title })] : []),
+			el('p', { className: 'posted-text', textContent: e.text }),
+			...(when ? [el('p', { className: 'posted-when muted', textContent: when })] : []));
+	}
+	$('edit').addEventListener('click', () => { say(''); loadDate(true); $('text').focus(); });
+	$('cancel').addEventListener('click', () => {
+		clearTimeout(draftTimer);
+		delete D.drafts[$('date').value || today()];
+		keep();
+		$('draft-status').textContent = '';
+		say('');
+		loadDate();
+	});
 
 	// Keep a draft a moment after you stop typing
 	let draftTimer;
@@ -771,7 +815,7 @@ const J = (function () {
 	$('title').addEventListener('input', changed);
 	$('text').addEventListener('input', () => { fit($('text')); countWords(); changed(); });
 	$('date').addEventListener('change', () => { clearTimeout(draftTimer); say(''); $('draft-status').textContent = ''; loadDate(); });
-	$('discard').addEventListener('click', () => {
+	$('discard').addEventListener('click', () => {  // throws out a draft, back to what was posted (or blank)
 		delete D.drafts[$('date').value || today()];
 		keep();
 		$('draft-status').textContent = '';
@@ -844,7 +888,7 @@ const J = (function () {
 		delete D.drafts[d];
 		queue({ type: 'save', id: entry.id });
 		$('draft-status').textContent = '';
-		say(old ? 'Updated.' : 'Saved.');
+		say(old ? 'Changes saved.' : 'Posted.');
 		loadDate();
 		sync();
 	});
@@ -1175,7 +1219,7 @@ const J = (function () {
 	// ── Starting up ──────────────────────────────
 
 	function renderAll() {
-		if (view() === 'log') { if (touched) { renderEmojis(); renderMemories(); } else loadDate(); }  // never wipe what you're typing
+		if (view() === 'log') { if (touched) { renderEmojis(); renderMemories(); } else loadDate(changing); }  // never wipe what you're typing
 		if (view() === 'history') renderHistory();
 		if (view() === 'progress') renderProgress();
 	}

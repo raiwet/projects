@@ -13,6 +13,7 @@
 	--pill-bg: color-mix(in srgb, var(--brand-soft) 20%, var(--bg));
 	/* Quieter text: grey with a tint of the tool's colour, like the site's */
 	--text-muted: color-mix(in srgb, var(--brand) 40%, #595959);
+	--box-bg: var(--bg);  /* inside boxes you type in */
 	color-scheme: light dark;
 }
 
@@ -22,6 +23,7 @@
 		--text: rgba(255, 255, 255, 0.88);
 		--brand-ink: #1b1b1d;
 		--text-muted: color-mix(in srgb, var(--brand) 40%, #a6a6a6);
+		--box-bg: color-mix(in srgb, var(--brand) 18%, var(--bg));  /* a light tint, so boxes stand out in the dark */
 	}
 }
 
@@ -61,7 +63,7 @@ html body { padding-bottom: 0; }  /* the site leaves room for its footer, which 
 	padding: 0 1.1rem;
 	border: 2px solid var(--brand);
 	border-radius: 24px;
-	background: var(--bg);
+	background: var(--box-bg);
 	color: var(--text);
 	font: inherit;
 	font-size: 1rem;  /* smaller than this makes iPhones zoom in */
