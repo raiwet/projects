@@ -85,6 +85,8 @@
 			.stats dd { margin: 0; font-size: 1.1rem !important; font-weight: 600; }
 
 			/* The Sheet connection in Settings */
+			.tool button.link { display: inline; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-decoration-color: var(--brand); text-underline-offset: 0.2em; }
+			.dialog-body h3[id] { scroll-margin-top: 0.8rem; }
 			.sheet-state { display: inline-flex; align-items: center; gap: 0.45rem; margin: 0.2rem 0 0 !important; padding: 0.35rem 1rem; border: 2px dashed color-mix(in srgb, var(--brand) 55%, var(--bg)); border-radius: 20px; font-size: 0.95rem !important; font-weight: 600; }
 			.sheet-state svg { display: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 			.sheet-state.on { padding-left: 0.75rem; border: 2px solid var(--brand); background: var(--brand); color: var(--brand-ink); }
@@ -210,7 +212,7 @@
 				<div class="dialog-head"><h2 id="settings-title">Settings</h2><button type="button" data-close>Done</button></div>
 				<div class="dialog-body">
 					<h3 style="margin-top: 0">Google Sheet</h3>
-					<p class="muted">Paste in the two things from setting up your Sheet. The Guide shows how.</p>
+					<p class="muted">Paste in the two things from setting up your Sheet. The <button type="button" class="link" data-open-guide>Guide</button> shows how.</p>
 					<p class="sheet-state" id="sheet-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="sheet-state-text"></span></p>
 					<div><label for="url">Script address</label><input id="url" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
 					<div><label for="key">Key</label><input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
@@ -280,7 +282,7 @@
 					<p>Your exercises, default unit and weight steps are saved to the Sheet too, so every device you connect gets them.</p>
 					<p>You can fix values in the Sheet itself, and they'll show up here next time it syncs. Add new workouts here, though, since each one needs an ID.</p>
 
-					<h3>Setting up your Google Sheet</h3>
+					<h3 id="guide-setup">Setting up your Google Sheet</h3>
 					<p>You only do this once. Other devices just need the address and key.</p>
 					<ol>
 						<li>Make a new Google Sheet, at <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a>. Give it any name.</li>
@@ -512,6 +514,8 @@ const W = (function () {
 		if (op.type === 'exercises') return { action: 'replace', table: W.EXERCISES, headers: headers(W.EXERCISE_COLUMNS), formats: formats(W.EXERCISE_COLUMNS), rows: D.exercises.map(e => [e.name, e.type, e.unit]) };
 	}
 
+	// Tells apart being offline from the Sheet not answering (a wrong address, or not shared with Anyone)
+	const reach = (url, options) => fetch(url, options).catch(() => { throw new Error(navigator.onLine ? 'unreachable' : 'offline'); });
 	async function sync() {
 		if (!connected()) return showSync();
 		if (syncing) { again = true; return; }
@@ -520,7 +524,7 @@ const W = (function () {
 		showSync();
 		const sent = D.queue.slice();
 		try {
-			const answer = await fetch(D.settings.url, {
+			const answer = await reach(D.settings.url, {
 				method: 'POST',  // sent as plain text, which Google's servers accept from any site
 				body: JSON.stringify({ key: D.settings.key, ops: sent.map(toSheet).filter(Boolean), pull: [W.SETS, W.EXERCISES, PREFS] }),
 			}).then(r => r.json());
@@ -543,7 +547,8 @@ const W = (function () {
 			keep();
 			renderAll();
 		} catch (err) {
-			problem = err.message === 'key' ? 'key' : !navigator.onLine || err instanceof TypeError ? 'offline' : err.message;
+			problem = err instanceof SyntaxError ? 'not data' : err.message || 'something went wrong';  // SyntaxError: a web page came back, not data
+			if (!['key', 'offline', 'unreachable', 'not data'].includes(problem)) console.error(err);
 		} finally {
 			syncing = false;
 			showSync();
@@ -557,6 +562,8 @@ const W = (function () {
 		if (!connected()) text = 'Saved on this device only. Connect a Google Sheet in Settings.';
 		else if (syncing) text = 'Syncing…';
 		else if (problem === 'key') text = 'Your Sheet says the key is wrong. Check it in Settings.';
+		else if (problem === 'not data') text = 'Your Sheet\u2019s address sent back a web page, not data. Check that it ends in /exec and the script is deployed with access for Anyone.';
+		else if (problem === 'unreachable') text = 'Couldn\u2019t reach your Sheet. Check the address in Settings, and that the script is deployed with access for Anyone.';
 		else if (problem === 'offline') text = waiting ? `Offline. ${changes} will sync when you're back online.` : 'Offline. Showing what\u2019s on this device.';
 		else if (problem) text = `Couldn't sync: ${problem}.`;
 		else text = waiting ? `${changes} waiting to sync.` : 'Synced with your Sheet.';
@@ -863,8 +870,8 @@ const W = (function () {
 		$('edit-sheet').disabled = !on;
 		$('edit-sheet').textContent = editingSheet ? 'Cancel' : 'Edit';
 		$('disconnect').hidden = !(on && editingSheet);
-		$('sheet-state').className = 'sheet-state' + (on ? ' on' : '') + (on && problem ? ' trouble' : '');
-		$('sheet-state-text').textContent = !on ? 'Not connected' : problem === 'key' ? 'Key not accepted' : problem && problem !== 'offline' ? 'Connected, but not syncing' : 'Connected to your Sheet';
+		$('sheet-state').className = 'sheet-state' + (on ? ' on' : '') + (on && problem && problem !== 'offline' ? ' trouble' : '');
+		$('sheet-state-text').textContent = !on ? 'Not connected' : problem === 'key' ? 'Key not accepted' : problem && problem !== 'offline' ? 'Connected, but not syncing' : problem === 'offline' ? 'Connected, offline for now' : 'Connected to your Sheet';
 		$('connect-status').textContent = message !== undefined ? message : on ? $('sync').textContent : 'Paste in the address and key from setting up your Sheet, then tap Save. The Guide shows how.';
 	}
 	function fillConnection() {
@@ -874,6 +881,13 @@ const W = (function () {
 		editingSheet = false;
 		showConnection();
 	}
+	// The Guide link in Settings opens the Guide at the Sheet setup
+	document.querySelectorAll('[data-open-guide]').forEach(b => b.addEventListener('click', () => {
+		$('settings').close();
+		$('guide').showModal();
+		const at = $('guide-setup');
+		if (at) at.scrollIntoView({ block: 'start' });
+	}));
 	$('edit-sheet').addEventListener('click', () => {
 		if (editingSheet) return fillConnection();  // Cancel puts back what was there
 		editingSheet = true;
