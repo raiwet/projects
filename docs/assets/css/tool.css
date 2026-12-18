@@ -112,7 +112,7 @@ html body { padding-bottom: 0; }  /* the site leaves room for its footer, which 
 .tool :is(button, .button, input, select, textarea, summary):focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 
 .row { display: flex; flex-wrap: wrap; gap: 0.8rem; margin: 0.9rem 0; }
-.row > * { flex: 1; }
+.row > * { flex: none; }  /* buttons fit their words */
 
 /* Pick one (or tick any): radio buttons and checkboxes that look like pills */
 .choices { display: flex; flex-wrap: wrap; gap: 0.5rem; }
