@@ -83,6 +83,7 @@
 
 			/* Pop-ups */
 			dialog { box-sizing: border-box; width: min(36rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); padding: 0; border: 0; border-radius: 20px; background: var(--bg); color: var(--text); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
+			dialog:focus { outline: none; }
 			dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 			html:has(dialog[open]) { overflow: hidden; }
 			/* The header stays put and only the body scrolls, so the scroll bar sits below the header */
@@ -380,7 +381,7 @@
 					<p class="muted" id="connect-status" role="status"></p>
 
 					<h3>Import</h3>
-					<p class="muted">Bring in entries from a CSV file, or drop one anywhere on the page. The Guide shows how to lay it out.</p>
+					<p class="muted">Bring in entries from a CSV file, or drop one anywhere on the page. The <button type="button" class="link" data-open-guide="guide-import">Guide</button> shows how to lay it out.</p>
 					<div class="row"><button type="button" id="import-pick">Choose a CSV</button></div>
 					<input type="file" id="import-file" accept=".csv,.tsv,.txt,text/csv" hidden>
 
@@ -416,7 +417,7 @@
 					<p><b>History</b> lets you search, filter by emoji or rating, and jump to any month. <b>Random</b> opens an entry at random. Tap <b>Another</b> to keep going.</p>
 					<p><b>Progress</b> shows the days you've written, your streaks, your ratings over time and your most used emojis. A streak still counts today until the day is over.</p>
 
-					<h3>Importing from a CSV</h3>
+					<h3 id="guide-import">Importing from a CSV</h3>
 					<p>In Settings, tap <b>Choose a CSV</b>, or drop the file anywhere on the page. You'll see how many entries it found before anything changes.</p>
 					<p>The first row has to be column names. Their order doesn't matter, capitals don't matter, and any other columns are ignored.</p>
 					<dl class="cols">
@@ -1192,6 +1193,14 @@ const J = (function () {
 	// ── Pop-ups ──────────────────────────────────
 
 
+	// Opening a pop-up focuses the pop-up itself, so Done isn't highlighted
+	const showModal = HTMLDialogElement.prototype.showModal;
+	HTMLDialogElement.prototype.showModal = function () {
+		showModal.call(this);
+		this.tabIndex = -1;
+		this.focus({ preventScroll: true });
+	};
+
 	// iPhone: keep pop-ups above the keyboard, and their header (with Done) in view
 	(function () {
 		const vv = window.visualViewport;
@@ -1245,7 +1254,7 @@ const J = (function () {
 	document.querySelectorAll('[data-open-guide]').forEach(b => b.addEventListener('click', () => {
 		$('settings').close();
 		$('guide').showModal();
-		const at = $('guide-setup');
+		const at = $(b.dataset.openGuide || 'guide-setup');
 		if (at) at.scrollIntoView({ block: 'start' });
 	}));
 	$('edit-sheet').addEventListener('click', () => {

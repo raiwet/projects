@@ -83,6 +83,7 @@
 
 			/* Pop-ups */
 			dialog { box-sizing: border-box; width: min(36rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); padding: 0; border: 0; border-radius: 20px; background: var(--bg); color: var(--text); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
+			dialog:focus { outline: none; }
 			dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 			html:has(dialog[open]) { overflow: hidden; }
 			/* The header stays put and only the body scrolls, so the scroll bar sits below the header */
@@ -130,6 +131,13 @@
 			#clear-goal-row { margin-top: -0.4rem; }
 			#clear-goal-row:has([hidden]) { display: none; }
 			#height-status:empty, #goal-status:empty { display: none; }
+			/* Importing */
+			.drop { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 1.5rem; background: color-mix(in srgb, var(--bg) 80%, transparent); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); pointer-events: none; }
+			.drop div { padding: 2.2rem 2rem; border: 3px dashed var(--brand); border-radius: 24px; background: var(--bg); font-size: 1.15rem; font-weight: 600; text-align: center; }
+			.example { overflow-x: auto; padding: 0.8rem 1rem; border-radius: 14px; background: var(--pill-bg); font-size: 0.85rem; line-height: 1.5; white-space: pre; }
+			.cols { margin: 0.4rem 0; }
+			.cols dt { font-weight: 600; }
+			.cols dd { margin: 0 0 0.5rem; }
 			.height-ft { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 		</style>
 		<script src="../assets/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
@@ -211,6 +219,18 @@
 				<button type="button" id="open-guide"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><span>Guide</span></button>
 			</div>
 
+			<div class="drop" id="drop" hidden><div>Drop a CSV to import weigh-ins</div></div>
+
+			<!-- ── Importing ───────────────────────── -->
+			<dialog id="importer" aria-labelledby="import-title">
+				<div class="dialog-head"><h2 id="import-title">Import</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<p id="import-text" role="status"></p>
+					<p class="muted" id="import-more"></p>
+					<div class="row"><button type="button" class="main" id="import-go">Import</button><button type="button" id="import-skip" hidden>Keep mine</button><button type="button" id="import-cancel">Cancel</button></div>
+				</div>
+			</dialog>
+
 			<!-- ── Settings ────────────────────────── -->
 			<dialog id="settings" aria-labelledby="settings-title">
 				<div class="dialog-head"><h2 id="settings-title">Settings</h2><button type="button" data-close>Done</button></div>
@@ -252,8 +272,13 @@
 					<div class="row" id="clear-goal-row"><button type="button" class="quiet" id="clear-goal" hidden>Clear goal</button></div>
 					<p class="muted" id="goal-status" role="status"></p>
 
+					<h3>Import</h3>
+					<p class="muted">Bring in weigh-ins from a CSV file, or drop one anywhere on the page. The <button type="button" class="link" data-open-guide="guide-import">Guide</button> shows how to lay it out.</p>
+					<div class="row"><button type="button" id="import-pick">Choose a CSV</button></div>
+					<input type="file" id="import-file" accept=".csv,.tsv,.txt,text/csv" hidden>
+
 					<h3>Backup</h3>
-					<p class="muted">Everything on this device, as a spreadsheet file.</p>
+					<p class="muted">Everything on this device, as a spreadsheet file. It imports back as it is.</p>
 					<div class="row"><button type="button" id="export">Download CSV</button></div>
 				</div>
 			</dialog>
@@ -279,6 +304,24 @@
 
 					<h3>Saving</h3>
 					<p>Weigh-ins save on this device right away, even offline, and go to your Google Sheet when you're online. They go in a tab called "Body weight", and your height, goal and units in "Weight settings", so every device you connect gets them.</p>
+
+					<h3 id="guide-import">Importing from a CSV</h3>
+					<p>In Settings, tap <b>Choose a CSV</b>, or drop the file anywhere on the page. You'll see how many weigh-ins it found before anything changes.</p>
+					<p>The first row has to be column names. Their order doesn't matter, capitals don't matter, and any other columns are ignored.</p>
+					<dl class="cols">
+						<dt>Date (needed)</dt><dd>Year, month, day, like 2025-03-14. 2025/3/14 works too.</dd>
+						<dt>Weight (needed)</dt><dd>A number. Add the unit after it (84.2 kg, 185 lb), or use a Unit column, or name the column Weight (kg) or Weight (lb). With none of those, it uses your unit from Settings.</dd>
+						<dt>Unit</dt><dd>Optional. kg or lb.</dd>
+						<dt>Body fat (%)</dt><dd>Optional. A number like 22.5.</dd>
+						<dt>Waist</dt><dd>Optional. A number, with a Waist unit column of cm or in. Without one, under 70 counts as inches and 70 or more as cm.</dd>
+						<dt>Notes</dt><dd>Optional.</dd>
+					</dl>
+					<p>For example:</p>
+					<pre class="example">Date,Weight,Unit,Body fat (%),Notes
+2025-03-14,86.4,kg,24.1,After a long weekend
+2025-03-15,190.2,lb,,</pre>
+					<p>Put quotes around notes with commas in them. Spreadsheet apps do this for you: in Google Sheets choose <b>File → Download → CSV</b>, and in Excel save as <b>CSV UTF-8</b>. Semicolon and tab separated files work too, and a CSV downloaded from Settings imports straight back.</p>
+					<p>It's one weigh-in a day, so if a day is in the file twice, the last one is used. If the file has days you've already logged, you choose whether to replace them or keep what you have. Rows without a date or a weight that makes sense, or dated in the future, are skipped, and you'll be told how many.</p>
 
 					<h3 id="guide-setup">Setting up your Google Sheet</h3>
 					<p>Use a new Sheet for your weight, apart from the workout tracker's. The script is the same one.</p>
@@ -429,7 +472,89 @@ const B = (function () {
 		return `<svg width="${width}" height="${height}" role="img" aria-label="Weight chart">${grid}${goalLine}${dots}${avg}${dates}</svg>`;
 	}
 
-	return { ENTRIES, PROFILE, COLUMNS, PROFILE_COLUMNS, CM_PER_IN, num, round, fmt, toKg, fromKg, bmi, day, addDays, row, fromTable, profileRows, profileFrom, series, averages, trend, goalStats, chart };
+	// ── Importing a CSV ──────────────────────────
+
+	// Rows of cells, allowing for quotes, commas and line breaks inside quotes
+	function parseCSV(text) {
+		text = text.replace(/^\ufeff/, '');
+		const first = text.split(/\r?\n/, 1)[0];
+		const count = ch => first.split(ch).length;
+		const sep = [',', ';', '\t'].reduce((a, b) => count(b) > count(a) ? b : a);
+		const rows = [];
+		let row = [], cell = '', quoted = false;
+		for (let i = 0; i < text.length; i++) {
+			const c = text[i];
+			if (quoted) {
+				if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+				else if (c === '"') quoted = false;
+				else cell += c;
+			} else if (c === '"' && cell === '') quoted = true;
+			else if (c === sep) { row.push(cell); cell = ''; }
+			else if (c === '\n' || c === '\r') {
+				if (c === '\r' && text[i + 1] === '\n') i++;
+				row.push(cell); rows.push(row); row = []; cell = '';
+			} else cell += c;
+		}
+		if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+		return rows.filter(r => r.some(c => c.trim() !== ''));
+	}
+
+	function toDate(v) {
+		const m = String(v).trim().match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:$|[T\s])/);
+		if (!m) return '';
+		const d = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+		return new Date(d + 'T12:00').toISOString().slice(0, 10) === d ? d : '';  // a real day, not Feb 30
+	}
+
+	const NAMES = {
+		date: ['date', 'day'],
+		kg: ['weight (kg)', 'kg'],
+		lb: ['weight (lb)', 'weight (lbs)', 'lb', 'lbs'],
+		weight: ['weight', 'body weight', 'mass'],
+		unit: ['unit', 'units', 'weight unit'],
+		fat: ['body fat (%)', 'body fat %', 'body fat', 'fat (%)', 'fat %', 'fat'],
+		waist: ['waist', 'waist (cm)', 'waist (in)'],
+		waistUnit: ['waist unit'],
+		notes: ['notes', 'note', 'comment', 'comments'],
+	};
+	const unitOf = s => /^(lb|lbs|pound|pounds)$/i.test(s) ? 'lb' : /^(kg|kgs|kilo|kilos|kilograms?)$/i.test(s) ? 'kg' : '';
+
+	// What's in a file, ready to import, with what had to be skipped or left off
+	function readCSV(text, today, defaultUnit) {
+		const rows = parseCSV(text);
+		if (!rows.length) return { error: 'That file is empty.' };
+		const head = rows[0].map(h => h.trim().toLowerCase()), at = {};
+		for (const k in NAMES) {  // the first name in each list wins
+			const name = NAMES[k].find(n => head.includes(n));
+			at[k] = name ? head.indexOf(name) : -1;
+		}
+		if (at.date < 0 || (at.weight < 0 && at.kg < 0 && at.lb < 0)) return { error: 'The first row needs column names, with at least Date and Weight. The Guide shows how.' };
+		const got = {}, notes = { noDate: 0, future: 0, noWeight: 0, fat: 0, repeats: 0 };
+		for (const r of rows.slice(1)) {
+			const cell = k => at[k] < 0 ? '' : (r[at[k]] || '').trim();
+			const date = toDate(cell('date'));
+			if (!date) { notes.noDate++; continue; }
+			if (date > today) { notes.future++; continue; }
+			// Weight: "84.2", "185 lb", or from a kg or lb column
+			let weight = '', u = '';
+			const m = cell('weight').match(/^([\d.,]+)\s*([a-z]*)\.?$/i);
+			if (m && num(m[1]) !== '') { weight = num(m[1]); u = unitOf(m[2]) || unitOf(cell('unit')) || (head[at.weight] && /\(lbs?\)/.test(head[at.weight]) ? 'lb' : '') || defaultUnit; }
+			else if (num(cell('kg')) !== '') { weight = num(cell('kg')); u = 'kg'; }
+			else if (num(cell('lb')) !== '') { weight = num(cell('lb')); u = 'lb'; }
+			const kg = weight === '' ? 0 : toKg(weight, u);
+			if (!(kg >= 20 && kg <= 400)) { notes.noWeight++; continue; }
+			let fat = num(cell('fat').replace('%', ''));
+			if (fat !== '' && !(fat > 2 && fat < 75)) { fat = ''; notes.fat++; }
+			const waist = num(cell('waist'));
+			const wu = /^(in|inch|inches)$/i.test(cell('waistUnit')) || /\(in\)/.test(head[at.waist] || '') ? 'in'
+				: /^cm$/i.test(cell('waistUnit')) || /\(cm\)/.test(head[at.waist] || '') ? 'cm' : waist !== '' && waist < 70 ? 'in' : 'cm';
+			if (got[date]) notes.repeats++;
+			got[date] = { date, weight: round(weight, 2), unit: u, fat, waist: waist > 0 ? waist : '', waistUnit: wu, notes: cell('notes') };
+		}
+		return { entries: Object.values(got).sort((a, b) => a.date.localeCompare(b.date)), notes };
+	}
+
+	return { readCSV, ENTRIES, PROFILE, COLUMNS, PROFILE_COLUMNS, CM_PER_IN, num, round, fmt, toKg, fromKg, bmi, day, addDays, row, fromTable, profileRows, profileFrom, series, averages, trend, goalStats, chart };
 })();
 		</script>
 
@@ -460,10 +585,10 @@ const B = (function () {
 	} catch (e) {}
 	const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(D)); } catch (e) { say('This device is out of room, so this wasn\u2019t saved.'); } };
 	const share = () => { try { localStorage.setItem(SHEET, JSON.stringify(C)); } catch (e) {} };
-	function queue(op) {
+	function queue(op, later) {
 		D.queue = D.queue.filter(o => !(o.type === 'profile' && op.type === 'profile') && !(o.id && o.id === op.id));
 		D.queue.push(op);
-		keep();
+		if (!later) keep();
 	}
 
 	const unit = () => D.settings.unit;
@@ -491,7 +616,10 @@ const B = (function () {
 		showSync();
 		const sent = D.queue.slice();
 		try {
-			const answer = await reach(C.url, { method: 'POST', body: JSON.stringify({ key: C.key, ops: sent.map(toSheet).filter(Boolean), pull: [B.ENTRIES, B.PROFILE] }) }).then(r => r.json());
+			// Every save goes in one batch, so a big import is one quick request
+			const ops = sent.map(toSheet).filter(Boolean), saves = ops.filter(o => o.action === 'save');
+			const batch = saves.length ? [Object.assign({}, saves[0], { rows: saves.flatMap(o => o.rows) })] : [];
+			const answer = await reach(C.url, { method: 'POST', body: JSON.stringify({ key: C.key, ops: batch.concat(ops.filter(o => o.action !== 'save')), pull: [B.ENTRIES, B.PROFILE] }) }).then(r => r.json());
 			if (!answer.ok) throw new Error(answer.error === 'key' ? 'key' : 'sheet: ' + answer.error);
 			D.queue = D.queue.filter(op => !sent.includes(op));
 			const fresh = B.fromTable(answer.tables[B.ENTRIES]);
@@ -734,6 +862,14 @@ const B = (function () {
 	// ── Pop-ups ──────────────────────────────────
 
 
+	// Opening a pop-up focuses the pop-up itself, so Done isn't highlighted
+	const showModal = HTMLDialogElement.prototype.showModal;
+	HTMLDialogElement.prototype.showModal = function () {
+		showModal.call(this);
+		this.tabIndex = -1;
+		this.focus({ preventScroll: true });
+	};
+
 	// iPhone: keep pop-ups above the keyboard, and their header (with Done) in view
 	(function () {
 		const vv = window.visualViewport;
@@ -805,7 +941,7 @@ const B = (function () {
 	document.querySelectorAll('[data-open-guide]').forEach(b => b.addEventListener('click', () => {
 		$('settings').close();
 		$('guide').showModal();
-		const at = $('guide-setup');
+		const at = $(b.dataset.openGuide || 'guide-setup');
 		if (at) at.scrollIntoView({ block: 'start' });
 	}));
 	$('edit-sheet').addEventListener('click', () => {
@@ -936,6 +1072,102 @@ const B = (function () {
 		const link = el('a', { href: URL.createObjectURL(new Blob([lines.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' })), download: `weight-${today()}.csv` });
 		link.click();
 		setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+	});
+
+	// ── Importing ────────────────────────────────
+	// Pick a CSV in Settings, or drop one anywhere on the page.
+
+	let pending = null;
+	function importFile(file) {
+		if (!file) return;
+		if (!/\.(csv|txt|tsv)$/i.test(file.name) && !/csv|text/.test(file.type)) return showImport('That isn\u2019t a CSV file.');
+		if (file.size > 20e6) return showImport('That file is too big to import.');
+		const reader = new FileReader();
+		reader.onload = () => {
+			const got = B.readCSV(String(reader.result), today(), unit());
+			if (got.error) return showImport(got.error);
+			if (!got.entries.length) return showImport('Nothing to import. ' + skipped(got.notes));
+			const overlap = got.entries.filter(e => onDate(e.date)).length;
+			pending = got;
+			const n = got.entries.length, them = n === 1 ? '1 weigh-in' : `${n.toLocaleString('en-CA')} weigh-ins`;
+			const span = n > 1 ? `, from ${niceDate(got.entries[0].date)} to ${niceDate(got.entries[n - 1].date)}` : '';
+			showImport(`Found ${them} in ${file.name}${span}.` + (overlap ? ` ${overlap === 1 ? '1 is for a day' : `${overlap.toLocaleString('en-CA')} are for days`} you've already logged.` : ''), skipped(got.notes), overlap);
+		};
+		reader.onerror = () => showImport('Couldn\u2019t read that file.');
+		reader.readAsText(file);
+	}
+
+	function skipped(n) {
+		const bits = [];
+		if (n.noDate) bits.push(`${n.noDate} without a date I could read`);
+		if (n.noWeight) bits.push(`${n.noWeight} without a weight I could read`);
+		if (n.future) bits.push(`${n.future} dated in the future`);
+		const out = [];
+		if (bits.length) out.push(`Skipping ${bits.join(', ')}.`);
+		if (n.repeats) out.push(`${n.repeats} ${n.repeats === 1 ? 'day was' : 'days were'} in the file more than once, so the last one is used.`);
+		if (n.fat) out.push(`${n.fat} body fat ${n.fat === 1 ? 'figure didn\u2019t' : 'figures didn\u2019t'} look like a percentage, so ${n.fat === 1 ? 'it\u2019s' : 'they\u2019re'} left off.`);
+		return out.join(' ');
+	}
+
+	// overlap: undefined for a message only, 0 to just import, more to ask what to do with days you've logged
+	function showImport(text, more, overlap) {
+		$('import-text').textContent = text;
+		$('import-more').textContent = more || '';
+		$('import-go').hidden = overlap === undefined;
+		$('import-go').textContent = overlap ? 'Replace' : 'Import';
+		$('import-skip').hidden = !overlap;
+		$('import-cancel').textContent = overlap === undefined ? 'Done' : 'Cancel';
+		if (overlap === undefined) pending = null;
+		if (!$('importer').open) $('importer').showModal();
+	}
+
+	function runImport(replace) {
+		if (!pending) return;
+		const now = new Date().toISOString();
+		let added = 0, replaced = 0, kept = 0;
+		for (const e of pending.entries) {
+			const old = onDate(e.date);
+			if (old && !replace) { kept++; continue; }
+			const entry = Object.assign({ id: old ? old.id : uuid(), logged: old ? old.logged : now }, e);
+			D.entries[entry.id] = entry;
+			queue({ type: 'save', id: entry.id }, true);
+			old ? replaced++ : added++;
+		}
+		pending = null;
+		keep();
+		const bits = [`Imported ${(added + replaced).toLocaleString('en-CA')} ${added + replaced === 1 ? 'weigh-in' : 'weigh-ins'}.`];
+		if (replaced) bits.push(`${replaced.toLocaleString('en-CA')} replaced what you'd logged.`);
+		if (kept) bits.push(`Kept what you'd already logged for ${kept.toLocaleString('en-CA')} ${kept === 1 ? 'day' : 'days'}.`);
+		showImport(bits.join(' '), connected() ? 'They\u2019re going to your Sheet now.' : 'They\u2019re on this device. Connect a Sheet in Settings to save them there too.');
+		touched = false;
+		renderAll();
+		sync();
+	}
+	$('import-go').addEventListener('click', () => runImport(true));
+	$('import-skip').addEventListener('click', () => runImport(false));
+	$('import-cancel').addEventListener('click', () => { pending = null; $('importer').close(); });
+	$('import-pick').addEventListener('click', () => $('import-file').click());
+	$('import-file').addEventListener('change', () => { importFile($('import-file').files[0]); $('import-file').value = ''; });
+
+	// Dropping a file anywhere on the page
+	let drags = 0;
+	const hasFile = e => [...(e.dataTransfer && e.dataTransfer.types || [])].includes('Files');
+	addEventListener('dragenter', e => {
+		if (!hasFile(e)) return;
+		e.preventDefault();
+		drags++;
+		document.querySelectorAll('dialog[open]').forEach(d => d.close());  // pop-ups would cover the drop area
+		$('drop').hidden = false;
+	});
+	addEventListener('dragover', e => { if (hasFile(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+	addEventListener('dragleave', e => { if (!hasFile(e)) return; if (--drags <= 0) { drags = 0; $('drop').hidden = true; } });
+	addEventListener('drop', e => {
+		if (!hasFile(e)) return;
+		e.preventDefault();
+		drags = 0;
+		$('drop').hidden = true;
+		$('settings').close();
+		importFile(e.dataTransfer.files[0]);
 	});
 
 	// ── Starting up ──────────────────────────────

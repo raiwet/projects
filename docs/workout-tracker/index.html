@@ -98,6 +98,7 @@
 
 			/* Pop-ups */
 			dialog { box-sizing: border-box; width: min(36rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); padding: 0; border: 0; border-radius: 20px; background: var(--bg); color: var(--text); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
+			dialog:focus { outline: none; }
 			dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 			html:has(dialog[open]) { overflow: hidden; }
 			/* The header stays put and only the body scrolls, so the scroll bar sits below the header */
@@ -845,6 +846,14 @@ const W = (function () {
 	// ── Pop-ups ──────────────────────────────────
 
 
+	// Opening a pop-up focuses the pop-up itself, so Done isn't highlighted
+	const showModal = HTMLDialogElement.prototype.showModal;
+	HTMLDialogElement.prototype.showModal = function () {
+		showModal.call(this);
+		this.tabIndex = -1;
+		this.focus({ preventScroll: true });
+	};
+
 	// iPhone: keep pop-ups above the keyboard, and their header (with Done) in view
 	(function () {
 		const vv = window.visualViewport;
@@ -904,7 +913,7 @@ const W = (function () {
 	document.querySelectorAll('[data-open-guide]').forEach(b => b.addEventListener('click', () => {
 		$('settings').close();
 		$('guide').showModal();
-		const at = $('guide-setup');
+		const at = $(b.dataset.openGuide || 'guide-setup');
 		if (at) at.scrollIntoView({ block: 'start' });
 	}));
 	$('edit-sheet').addEventListener('click', () => {
