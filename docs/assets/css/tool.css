@@ -139,3 +139,6 @@ html body { padding-bottom: 0; }  /* the site leaves room for its footer, which 
 /* iPhone Safari draws date boxes at its own width; make them fill the row like the other boxes */
 .tool input[type="date"] { -webkit-appearance: none; appearance: none; display: block; min-width: 100%; text-align: left; }
 .tool input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+/* …and once it draws them plainly, it puts the date at the top; keep it in the middle */
+.tool input[type="date"] { line-height: 44px; }
+.tool input[type="date"]::-webkit-date-and-time-value { min-height: 44px; line-height: 44px; margin: 0; }

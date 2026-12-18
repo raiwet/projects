@@ -28,7 +28,7 @@
 			/* The tool's own colours. look.js swaps in the site's when you come from raiwet.ca. */
 			:where(html) { --brand: #1b7a46; }
 			@media (prefers-color-scheme: dark) { :where(html) { --brand: #5fd394; } }
-			#text { min-height: 15rem; }
+			#text { min-height: 7.5rem; max-height: 60vh; }
 			.counts { margin: 0.6rem 0 0; }
 			.sticky { position: sticky; top: 0; z-index: 1; margin: 0 -25px; padding: 0.3rem 25px; background: var(--bg); }  /* stays in reach while you scroll the buttons */
 			.sticky .row { margin: 0.5rem 0; gap: 0.5rem; }
@@ -335,11 +335,11 @@ const Text = (function () {
 	const past = [], future = [], LIMIT = 100;
 	const many = (n, one, more) => `${n.toLocaleString()} ${n === 1 ? one : more || one + 's'}`;
 
-	// On a computer the box starts a few lines tall and grows with what's in it (up to most of the window)
+	// The box starts a few lines tall and grows with what's in it (up to most of the window)
 	const wide = matchMedia('(min-width: 960px)');
 	function grow() {
 		box.style.height = '';
-		if (wide.matches) box.style.height = Math.min(box.scrollHeight + 4, innerHeight * 0.6) + 'px';
+		box.style.height = Math.min(box.scrollHeight + 4, innerHeight * 0.6) + 'px';
 	}
 	wide.addEventListener('change', grow);
 	function refresh() {
