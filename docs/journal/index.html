@@ -86,7 +86,8 @@
 			dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 			html:has(dialog[open]) { overflow: hidden; }
 			/* The header stays put and only the body scrolls, so the scroll bar sits below the header */
-			dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
+			dialog[open] { display: flex; flex-direction: column; overflow: hidden; overflow: clip; }  /* clip: Safari can't scroll it either, so Done stays put */
+			dialog { max-height: min(calc(100% - 1.5rem), calc(var(--vh, 100dvh) - 1.5rem)); }
 			.dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 			.dialog-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.2rem; background: var(--bg); border-bottom: 2px solid var(--pill-bg); }
 			.dialog-head h2 { margin: 0 !important; }
@@ -1189,6 +1190,24 @@ const J = (function () {
 	addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { if (view() === 'progress') renderProgress(); }, 150); });
 
 	// ── Pop-ups ──────────────────────────────────
+
+
+	// iPhone: keep pop-ups above the keyboard, and their header (with Done) in view
+	(function () {
+		const vv = window.visualViewport;
+		if (vv) {
+			const fit = () => document.documentElement.style.setProperty('--vh', vv.height + 'px');
+			vv.addEventListener('resize', fit);
+			fit();
+		}
+		document.querySelectorAll('dialog').forEach(d => {
+			d.addEventListener('scroll', () => { if (d.scrollTop) d.scrollTop = 0; });
+			d.addEventListener('focusin', e => {
+				const body = d.querySelector('.dialog-body');
+				if (body && body.contains(e.target)) setTimeout(() => { d.scrollTop = 0; e.target.scrollIntoView({ block: 'nearest' }); }, 300);
+			});
+		});
+	})();
 
 	document.querySelectorAll('dialog').forEach(d => {
 		d.querySelector('[data-close]').addEventListener('click', () => d.close());

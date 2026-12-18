@@ -86,7 +86,8 @@
 			dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 			html:has(dialog[open]) { overflow: hidden; }
 			/* The header stays put and only the body scrolls, so the scroll bar sits below the header */
-			dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
+			dialog[open] { display: flex; flex-direction: column; overflow: hidden; overflow: clip; }  /* clip: Safari can't scroll it either, so Done stays put */
+			dialog { max-height: min(calc(100% - 1.5rem), calc(var(--vh, 100dvh) - 1.5rem)); }
 			.dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 			.dialog-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.2rem; background: var(--bg); border-bottom: 2px solid var(--pill-bg); }
 			.dialog-head h2 { margin: 0 !important; }
@@ -126,6 +127,9 @@
 			.goal-head { margin: 0 0 0.5rem; }
 			.meter { height: 12px; border-radius: 6px; background: var(--pill-bg); overflow: hidden; }
 			.meter span { display: block; height: 100%; border-radius: 6px; background: var(--brand); }
+			#clear-goal-row { margin-top: -0.4rem; }
+			#clear-goal-row:has([hidden]) { display: none; }
+			#height-status:empty, #goal-status:empty { display: none; }
 			.height-ft { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 		</style>
 		<script src="../assets/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
@@ -236,13 +240,16 @@
 						<div><label for="height-ft">Feet</label><input id="height-ft" type="text" inputmode="numeric" autocomplete="off"></div>
 						<div><label for="height-in">Inches</label><input id="height-in" type="text" inputmode="decimal" autocomplete="off"></div>
 					</div>
+					<div class="row"><button type="button" class="main" id="save-height">Save height</button><button type="button" id="edit-height">Edit</button></div>
+					<p class="muted" id="height-status" role="status"></p>
 
 					<h3>Goal</h3>
 					<div class="pair">
 						<div><label for="goal">Goal weight (<span id="goal-unit">kg</span>)</label><input id="goal" type="text" inputmode="decimal" autocomplete="off"></div>
-						<div><label for="goal-date">By (optional)</label><input id="goal-date" type="date"></div>
+						<div><label for="goal-date">By date (optional)</label><input id="goal-date" type="date"></div>
 					</div>
-					<div class="row"><button type="button" class="main" id="save-goal">Save goal</button><button type="button" id="clear-goal">Clear goal</button></div>
+					<div class="row"><button type="button" class="main" id="save-goal">Save goal</button><button type="button" id="edit-goal">Edit</button></div>
+					<div class="row" id="clear-goal-row"><button type="button" class="quiet" id="clear-goal" hidden>Clear goal</button></div>
 					<p class="muted" id="goal-status" role="status"></p>
 
 					<h3>Backup</h3>
@@ -726,6 +733,24 @@ const B = (function () {
 
 	// ── Pop-ups ──────────────────────────────────
 
+
+	// iPhone: keep pop-ups above the keyboard, and their header (with Done) in view
+	(function () {
+		const vv = window.visualViewport;
+		if (vv) {
+			const fit = () => document.documentElement.style.setProperty('--vh', vv.height + 'px');
+			vv.addEventListener('resize', fit);
+			fit();
+		}
+		document.querySelectorAll('dialog').forEach(d => {
+			d.addEventListener('scroll', () => { if (d.scrollTop) d.scrollTop = 0; });
+			d.addEventListener('focusin', e => {
+				const body = d.querySelector('.dialog-body');
+				if (body && body.contains(e.target)) setTimeout(() => { d.scrollTop = 0; e.target.scrollIntoView({ block: 'nearest' }); }, 300);
+			});
+		});
+	})();
+
 	document.querySelectorAll('dialog').forEach(d => {
 		d.querySelector('[data-close]').addEventListener('click', () => d.close());
 		d.addEventListener('click', e => { if (e.target === d) d.close(); });
@@ -747,10 +772,10 @@ const B = (function () {
 		fillConnection();
 		document.querySelector(`[name=unit][value=${unit()}]`).checked = true;
 		showHeight();
-		$('goal').value = D.profile.goal ? B.fmt(shown(D.profile.goal)) : '';
-		$('goal-unit').textContent = unit();
-		$('goal-date').value = D.profile.goalDate || '';
-		$('goal-status').textContent = '';
+		fillGoal();
+		editingHeight = editingGoal = false;
+		showLocks();
+		$('goal-status').textContent = $('height-status').textContent = '';
 		$('settings').showModal();
 	});
 
@@ -819,22 +844,75 @@ const B = (function () {
 		sync();
 	}
 	document.querySelectorAll('[name=height-unit]').forEach(r => r.addEventListener('change', () => { D.settings.heightUnit = r.value; queue({ type: 'profile' }); sync(); showHeight(); }));
-	$('height-cm').addEventListener('change', () => { const v = B.num($('height-cm').value); setProfile({ height: v > 50 && v < 260 ? v : '' }); });
-	for (const id of ['height-ft', 'height-in']) $(id).addEventListener('change', () => {
-		const ft = B.num($('height-ft').value) || 0, inch = B.num($('height-in').value) || 0, cm = (ft * 12 + inch) * B.CM_PER_IN;
-		setProfile({ height: cm > 50 && cm < 260 ? B.round(cm, 1) : '' });
+	// Height and goal: once saved, locked until you tap Edit (like the Sheet connection)
+	let editingHeight = false, editingGoal = false;
+	function lock(ids, locked) {
+		for (const id of ids) { $(id).readOnly = locked; $(id).classList.toggle('locked', locked); }
+	}
+	function showLocks() {
+		const hasHeight = !!D.profile.height, hasGoal = !!D.profile.goal;
+		lock(['height-cm', 'height-ft', 'height-in'], hasHeight && !editingHeight);
+		$('save-height').disabled = hasHeight && !editingHeight;
+		$('edit-height').disabled = !hasHeight;
+		$('edit-height').textContent = editingHeight ? 'Cancel' : 'Edit';
+		lock(['goal', 'goal-date'], hasGoal && !editingGoal);
+		$('save-goal').disabled = hasGoal && !editingGoal;
+		$('edit-goal').disabled = !hasGoal;
+		$('edit-goal').textContent = editingGoal ? 'Cancel' : 'Edit';
+		$('clear-goal').hidden = !(hasGoal && editingGoal);
+	}
+	function fillGoal() {
+		$('goal').value = D.profile.goal ? B.fmt(shown(D.profile.goal)) : '';
+		$('goal-unit').textContent = unit();
+		$('goal-date').value = D.profile.goalDate || '';
+	}
+	// Saving shouldn't depend on drawing: if anything goes wrong redrawing, the save still counts
+	function saveProfile(changes) {
+		try { setProfile(changes); } catch (e) { console.error(e); queue({ type: 'profile' }); sync(); }
+	}
+
+	$('save-height').addEventListener('click', () => {
+		let cm;
+		if (D.settings.heightUnit === 'ft') {
+			const ft = B.num($('height-ft').value) || 0, inch = B.num($('height-in').value) || 0;
+			cm = B.round((ft * 12 + inch) * B.CM_PER_IN, 1);
+		} else cm = B.num($('height-cm').value);
+		if (!(cm > 50 && cm < 260)) { $('height-status').textContent = 'That height doesn\u2019t look right. Check it and try again.'; return; }
+		editingHeight = false;
+		saveProfile({ height: cm });
+		showHeight();
+		showLocks();
+		$('height-status').textContent = 'Height saved.';
+	});
+	$('edit-height').addEventListener('click', () => {
+		editingHeight = !editingHeight;
+		if (!editingHeight) showHeight();  // Cancel puts back what was saved
+		showLocks();
+		$('height-status').textContent = '';
+		if (editingHeight) $(D.settings.heightUnit === 'ft' ? 'height-ft' : 'height-cm').focus();
 	});
 	$('save-goal').addEventListener('click', () => {
 		const v = B.num($('goal').value), d = $('goal-date').value;
 		if (!(v > 0)) { $('goal-status').textContent = 'Fill in a goal weight first.'; return; }
-		if (d && d <= today()) { $('goal-status').textContent = 'Pick a target date in the future, or leave it blank.'; return; }
+		if (d && d <= today()) { $('goal-status').textContent = 'Pick a date in the future, or leave it blank.'; return; }
 		const kg = B.round(B.toKg(v, unit()), 2), changed = !D.profile.goal || Math.abs(kg - D.profile.goal) > 0.01;
-		setProfile({ goal: kg, goalDate: d, goalSince: changed ? today() : D.profile.goalSince || today() });
+		editingGoal = false;
+		saveProfile({ goal: kg, goalDate: d, goalSince: changed ? today() : D.profile.goalSince || today() });
+		showLocks();
 		$('goal-status').textContent = 'Goal saved.';
 	});
+	$('edit-goal').addEventListener('click', () => {
+		editingGoal = !editingGoal;
+		if (!editingGoal) fillGoal();
+		showLocks();
+		$('goal-status').textContent = '';
+		if (editingGoal) $('goal').focus();
+	});
 	$('clear-goal').addEventListener('click', () => {
-		setProfile({ goal: '', goalDate: '', goalSince: '' });
-		$('goal').value = $('goal-date').value = '';
+		editingGoal = false;
+		saveProfile({ goal: '', goalDate: '', goalSince: '' });
+		fillGoal();
+		showLocks();
 		$('goal-status').textContent = 'Goal cleared.';
 	});
 

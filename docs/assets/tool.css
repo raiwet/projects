@@ -106,7 +106,8 @@ html body { padding-bottom: 0; }  /* the site leaves room for its footer, which 
 .tool button:disabled { border-color: color-mix(in srgb, var(--brand) 35%, var(--bg)); color: color-mix(in srgb, var(--text) 45%, var(--bg)); cursor: default; }
 .tool button.main:disabled { background: color-mix(in srgb, var(--brand) 35%, var(--bg)); border-color: transparent; color: color-mix(in srgb, var(--brand) 75%, var(--text)); }
 /* Boxes you can't change right now, like a connected Sheet's address until you tap Edit */
-.tool :is(input, textarea).locked { border-color: color-mix(in srgb, var(--brand) 35%, var(--bg)); background: color-mix(in srgb, var(--brand) 7%, var(--bg)); color: var(--text-muted); cursor: default; }
+.tool input[type="date"].locked { pointer-events: none; }  /* a locked date shouldn't open its picker */
+.tool :is(input, textarea).locked, .tool input[type="date"].locked { border-color: color-mix(in srgb, var(--brand) 35%, var(--bg)); background: color-mix(in srgb, var(--brand) 7%, var(--bg)); color: var(--text-muted); cursor: default; }
 .tool :is(button, .button, input, select, textarea, summary):focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 
 .row { display: flex; flex-wrap: wrap; gap: 0.8rem; margin: 0.9rem 0; }
