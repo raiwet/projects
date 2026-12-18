@@ -111,6 +111,7 @@
 			@media (prefers-color-scheme: dark) { :where(html) { --btn-bg: color-mix(in srgb, var(--brand) 26%, var(--bg)); } }
 			.cc button:not(.main), .cc .map { background: var(--btn-bg); border-color: transparent; }
 			.cc button:disabled { background: none; border: 2px dashed color-mix(in srgb, var(--brand) 30%, var(--bg)); }
+			@media (hover: hover) { .cc button:not(.main):not(:disabled):hover, .cc .map:hover { background: color-mix(in srgb, var(--brand) 12%, var(--btn-bg)); } }
 			/* On a computer: what you typed on the left, the answers beside it */
 			@media (min-width: 960px) {
 				.cc { max-width: calc(900px + 50px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); column-gap: 2.5rem; align-items: start;
