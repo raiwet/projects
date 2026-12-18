@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-	CPD tracker: raiwet.ca/projects/work/cpd-tracker/
+	CPD Tracker: raiwet.ca/projects/work/cpd-tracker/
 	A single log of APEGS CPD activities, with each year's requirements, banked
 	credits, what to report online, a CPD Plan and a printable report. Saves on the
 	device first, then to its own Google Sheet (../../assets/gs/sheet-script.gs).
@@ -10,7 +10,7 @@
 		<meta charset="utf-8">
 		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-		<title>CPD tracker</title>
+		<title>CPD Tracker</title>
 		<meta name="description" content="Log APEGS continuing professional development, with banking, claims and a printable year.">
 
 		<link rel="icon" type="image/png" sizes="192x192" href="../../assets/png/cpd-tracker.png">  <!-- home screens need a PNG -->
@@ -228,7 +228,7 @@
 
 		<main class="tool">
 			<img class="logo" src="../../assets/svg/cpd-tracker.svg" alt="">
-			<h1>CPD tracker</h1>
+			<h1>CPD Tracker</h1>
 
 			<div class="choices views" role="radiogroup" aria-label="View">
 				<label><input type="radio" name="view" value="log" checked><span>Log</span></label>
@@ -323,7 +323,7 @@
 				<div class="dialog-body">
 					<h3 style="margin-top: 0">Google Sheet</h3>
 					<p class="sheet-state" id="sheet-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="sheet-state-text"></span></p>
-					<p class="muted">Your CPD tracker's own Sheet. The <button type="button" class="link" data-open-guide>Guide</button> shows how to set it up.</p>
+					<p class="muted">Your CPD Tracker's own Sheet. The <button type="button" class="link" data-open-guide>Guide</button> shows how to set it up.</p>
 					<div><label for="url">Script address</label><input id="url" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
 					<div><label for="key">Key</label><input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
 					<div class="row"><button type="button" class="main" id="connect">Save</button><button type="button" id="edit-sheet">Edit</button></div>

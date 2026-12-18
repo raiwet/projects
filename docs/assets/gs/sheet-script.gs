@@ -3,10 +3,10 @@
 
 	Lets a tool save to and read from this Sheet. Each tool gets a Sheet of its
 	own, with this same script, and keeps its data in these tabs:
-	  Workout tracker: "Sets", "Exercises" and "Workout settings"
-	  Weight tracker: "Body weight" and "Weight settings"
+	  Workout Tracker: "Sets", "Exercises" and "Workout settings"
+	  Weight Tracker: "Body weight" and "Weight settings"
 	  Journal: "Journal"
-	  CPD tracker: "Activities", "Claims", "Plans", "Settings" and "Requirements"
+	  CPD Tracker: "Activities", "Claims", "Plans", "Settings" and "Requirements"
 
 	How to set it up is in each tool's Guide.
 */

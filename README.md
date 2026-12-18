@@ -16,15 +16,15 @@ it in on the Projects page and at the top of the group's own page.
 | Personal | Dischorus (a link to dischorus.com) | listed in `docs/personal/index.html` |
 | Personal | [Journal](https://raiwet.ca/projects/personal/journal/) | `docs/personal/journal/` |
 | Personal | Playlists (a link to raiwet.ca/playlists) | listed in `docs/personal/index.html` |
-| Personal | [Weight tracker](https://raiwet.ca/projects/personal/weight-tracker/) | `docs/personal/weight-tracker/` |
-| Personal | [Workout tracker](https://raiwet.ca/projects/personal/workout-tracker/) | `docs/personal/workout-tracker/` |
-| Work | [Coordinate converter](https://raiwet.ca/projects/work/coordinate-converter/) | `docs/work/coordinate-converter/` |
-| Work | [CPD tracker](https://raiwet.ca/projects/work/cpd-tracker/) | `docs/work/cpd-tracker/` |
+| Personal | [Weight Tracker](https://raiwet.ca/projects/personal/weight-tracker/) | `docs/personal/weight-tracker/` |
+| Personal | [Workout Tracker](https://raiwet.ca/projects/personal/workout-tracker/) | `docs/personal/workout-tracker/` |
+| Work | [Coordinate Converter](https://raiwet.ca/projects/work/coordinate-converter/) | `docs/work/coordinate-converter/` |
+| Work | [CPD Tracker](https://raiwet.ca/projects/work/cpd-tracker/) | `docs/work/cpd-tracker/` |
 | Work | Resume (a link to raiwet.ca/resume) | listed in `docs/work/index.html` |
-| Tools | [Link cleaner](https://raiwet.ca/projects/tools/link-cleaner/) | `docs/tools/link-cleaner/` |
-| Tools | [Password generator](https://raiwet.ca/projects/tools/password-generator/) | `docs/tools/password-generator/` |
-| Tools | [QR code maker](https://raiwet.ca/projects/tools/qr-code-maker/) | `docs/tools/qr-code-maker/` |
-| Tools | [Text cleaner](https://raiwet.ca/projects/tools/text-cleaner/) | `docs/tools/text-cleaner/` |
+| Tools | [Link Cleaner](https://raiwet.ca/projects/tools/link-cleaner/) | `docs/tools/link-cleaner/` |
+| Tools | [Password Generator](https://raiwet.ca/projects/tools/password-generator/) | `docs/tools/password-generator/` |
+| Tools | [QR Code Maker](https://raiwet.ca/projects/tools/qr-code-maker/) | `docs/tools/qr-code-maker/` |
+| Tools | [Text Cleaner](https://raiwet.ca/projects/tools/text-cleaner/) | `docs/tools/text-cleaner/` |
 
 Shared files are in `docs/assets/`, sorted by type like the other repos:
 `css/`, `js/` (including the QR code library and its licence), `gs/` (the
@@ -77,7 +77,7 @@ The title is the tool's full name. Its icon goes right above, as
 when one appears. A new tool needs its `<link>` line too.
 
 `docs/assets/css/tool.css` has shared styles for buttons, boxes, choices and the
-guide. The link cleaner, QR code maker and text cleaner use it; the two older
+guide. The link cleaner, QR Code Maker and text cleaner use it; the two older
 tools have their own.
 
 Only the Tools page has the site's footer. There's no `CNAME` file here: the
