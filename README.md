@@ -19,6 +19,7 @@ it in on the Projects page and at the top of the group's own page.
 | Personal | [Weight tracker](https://raiwet.ca/projects/personal/weight-tracker/) | `docs/personal/weight-tracker/` |
 | Personal | [Workout tracker](https://raiwet.ca/projects/personal/workout-tracker/) | `docs/personal/workout-tracker/` |
 | Work | [Coordinate converter](https://raiwet.ca/projects/work/coordinate-converter/) | `docs/work/coordinate-converter/` |
+| Work | [CPD tracker](https://raiwet.ca/projects/work/cpd-tracker/) | `docs/work/cpd-tracker/` |
 | Work | Resume (a link to raiwet.ca/resume) | listed in `docs/work/index.html` |
 | Tools | [Link cleaner](https://raiwet.ca/projects/tools/link-cleaner/) | `docs/tools/link-cleaner/` |
 | Tools | [Password generator](https://raiwet.ca/projects/tools/password-generator/) | `docs/tools/password-generator/` |

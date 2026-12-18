@@ -6,6 +6,7 @@
 	  Workout tracker: "Sets", "Exercises" and "Workout settings"
 	  Weight tracker: "Body weight" and "Weight settings"
 	  Journal: "Journal"
+	  CPD tracker: "Activities", "Claims", "Plans", "Settings" and "Requirements"
 
 	How to set it up is in each tool's Guide.
 */
