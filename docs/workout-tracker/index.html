@@ -84,6 +84,16 @@
 			.stats dt { font-size: 0.9rem !important; }
 			.stats dd { margin: 0; font-size: 1.1rem !important; font-weight: 600; }
 
+			/* The Sheet connection in Settings */
+			.sheet-state { display: inline-flex; align-items: center; gap: 0.45rem; margin: 0.2rem 0 0 !important; padding: 0.35rem 1rem; border: 2px dashed color-mix(in srgb, var(--brand) 55%, var(--bg)); border-radius: 20px; font-size: 0.95rem !important; font-weight: 600; }
+			.sheet-state svg { display: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+			.sheet-state.on { padding-left: 0.75rem; border: 2px solid var(--brand); background: var(--brand); color: var(--brand-ink); }
+			.sheet-state.on svg { display: block; }
+			.sheet-state.trouble { background: none; color: var(--text); }
+			#disconnect-row { margin: -0.4rem 0 0; }
+			#disconnect-row:has([hidden]) { display: none; }
+			.tool button.quiet { flex: 0 1 auto; padding-left: 0; padding-right: 0; border-color: transparent; color: var(--text-muted); font-weight: 400; text-decoration: underline; text-underline-offset: 0.2em; }
+
 			/* Pop-ups */
 			dialog { box-sizing: border-box; width: min(36rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); padding: 0; border: 0; border-radius: 20px; background: var(--bg); color: var(--text); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
 			dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
@@ -201,9 +211,11 @@
 				<div class="dialog-body">
 					<h3 style="margin-top: 0">Google Sheet</h3>
 					<p class="muted">Paste in the two things from setting up your Sheet. The Guide shows how.</p>
+					<p class="sheet-state" id="sheet-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="sheet-state-text"></span></p>
 					<div><label for="url">Script address</label><input id="url" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
 					<div><label for="key">Key</label><input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
-					<div class="row"><button type="button" class="main" id="connect">Connect</button><button type="button" id="disconnect">Disconnect</button></div>
+					<div class="row"><button type="button" class="main" id="connect">Save</button><button type="button" id="edit-sheet">Edit</button></div>
+					<div class="row" id="disconnect-row"><button type="button" class="quiet" id="disconnect" hidden>Disconnect this device</button></div>
 					<p class="muted" id="connect-status" role="status"></p>
 
 					<h3>Units</h3>
@@ -276,7 +288,7 @@
 						<li>Google asks for permission. Choose your account, then <b>Advanced → Go to … (unsafe)</b> and <b>Allow</b>. It says unsafe because Google hasn't reviewed your own script.</li>
 						<li>The <b>Execution log</b> shows <code>Your key: …</code>. Copy the key.</li>
 						<li>Choose <b>Deploy → New deployment</b>. Click the gear and pick <b>Web app</b>. Set <b>Execute as</b> to Me and <b>Who has access</b> to Anyone, then Deploy.</li>
-						<li>Copy the <b>Web app</b> address. Paste it and the key into Settings, and tap Connect.</li>
+						<li>Copy the <b>Web app</b> address. Paste it and the key into Settings, and tap Save.</li>
 					</ol>
 					<p>"Anyone" lets this page reach the script, but nothing happens without your key. Keep the key private. If it ever gets out, run <b>newKey</b> the same way as setup.</p>
 					<p>If you change the script later, use <b>Deploy → Manage deployments</b>, edit, and pick a new version, so the address stays the same.</p>
@@ -813,36 +825,63 @@ const W = (function () {
 	$('open-guide').addEventListener('click', () => $('guide').showModal());
 
 	function openSettings() {
-		$('url').value = D.settings.url;
-		$('key').value = D.settings.key;
 		document.querySelector(`[name=default-unit][value=${D.settings.unit}]`).checked = true;
 		$('step-kg').value = D.settings.stepKg;
 		$('step-lb').value = D.settings.stepLb;
-		$('connect-status').textContent = connected() ? $('sync').textContent : '';
+		fillConnection();
 		renderExerciseList();
 		$('settings').showModal();
 	}
 	$('open-settings').addEventListener('click', openSettings);
 
+	// ── The Sheet connection ─────────────────────
+	// Once connected, the address and key are locked until you tap Edit.
+
+	let editingSheet = false;
+	function showConnection(message) {
+		const on = connected(), locked = on && !editingSheet;
+		for (const id of ['url', 'key']) { $(id).readOnly = locked; $(id).classList.toggle('locked', locked); }
+		$('connect').disabled = locked;
+		$('edit-sheet').disabled = !on;
+		$('edit-sheet').textContent = editingSheet ? 'Cancel' : 'Edit';
+		$('disconnect').hidden = !(on && editingSheet);
+		$('sheet-state').className = 'sheet-state' + (on ? ' on' : '') + (on && problem ? ' trouble' : '');
+		$('sheet-state-text').textContent = !on ? 'Not connected' : problem === 'key' ? 'Key not accepted' : problem && problem !== 'offline' ? 'Connected, but not syncing' : 'Connected to your Sheet';
+		$('connect-status').textContent = message !== undefined ? message : on ? $('sync').textContent : 'Paste in the address and key from setting up your Sheet, then tap Save. The Guide shows how.';
+	}
+	function fillConnection() {
+		const c = { url: D.settings.url, key: D.settings.key };
+		$('url').value = c.url;
+		$('key').value = c.key;
+		editingSheet = false;
+		showConnection();
+	}
+	$('edit-sheet').addEventListener('click', () => {
+		if (editingSheet) return fillConnection();  // Cancel puts back what was there
+		editingSheet = true;
+		showConnection('Change the address or key, then tap Save.');
+		$('url').focus();
+	});
 	$('connect').addEventListener('click', async () => {
 		const url = $('url').value.trim(), key = $('key').value.trim();
 		if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) {
-			$('connect-status').textContent = 'That address doesn\u2019t look right. It starts with https://script.google.com/macros/s/ and ends with /exec.';
+			showConnection('That address doesn\u2019t look right. It starts with https://script.google.com/macros/s/ and ends with /exec.');
 			return;
 		}
-		if (!key) { $('connect-status').textContent = 'Paste in the key too.'; return; }
+		if (!key) { showConnection('Paste in the key too.'); return; }
 		Object.assign(D.settings, { url, key });
 		keep();
-		$('connect-status').textContent = 'Connecting…';
+		editingSheet = false;
+		showConnection('Connecting…');
 		await sync();
-		$('connect-status').textContent = problem ? $('sync').textContent : 'Connected. Your workouts are syncing with your Sheet.';
+		showConnection(problem ? $('sync').textContent : 'Connected. Your workouts are syncing with your Sheet.');
 	});
 	$('disconnect').addEventListener('click', () => {
 		Object.assign(D.settings, { url: '', key: '' });
 		keep();
-		$('url').value = $('key').value = '';
 		problem = '';
-		$('connect-status').textContent = 'Disconnected. Your workouts stay on this device and in your Sheet.';
+		fillConnection();
+		showConnection('Disconnected on this device. Your workouts stay here and in your Sheet.');
 		showSync();
 	});
 	document.querySelectorAll('[name=default-unit]').forEach(r => r.addEventListener('change', () => { D.settings.unit = r.value; keep(); }));
