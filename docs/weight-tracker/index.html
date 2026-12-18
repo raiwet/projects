@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<!--
+	Weight tracker: raiwet.ca/tools/weight-tracker/
+	Logs daily weight with BMI, a 7-day average, trends and goal stats. Saves on
+	the device first, then to the same Google Sheet as the workout tracker
+	(../assets/sheet-script.gs), in the tabs "Body weight" and "Weight settings".
+-->
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
+		<meta name="robots" content="noindex">
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+		<title>Weight tracker</title>
+		<meta name="description" content="Track your weight, BMI and goal in your own Google Sheet.">
+
+		<link rel="icon" type="image/png" sizes="192x192" href="icon.png">  <!-- home screens need a PNG -->
+		<link rel="icon" type="image/svg+xml" href="icon.svg">
+		<link rel="apple-touch-icon" href="icon.png">
+		<link rel="stylesheet" href="../assets/scroll.css">
+		<link rel="stylesheet" href="../assets/tool.css">
+		<style>
+			/* The tool's own colours. look.js swaps in the site's when you come from raiwet.ca. */
+			:where(html) { --brand: #b06a0b; }
+			@media (prefers-color-scheme: dark) { :where(html) { --brand: #f5b04a; } }
+			.tool .logo { margin-bottom: 1rem; }
+			.tool h1 { margin-bottom: 1.2rem; }
+			.tool input[type="date"] { box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 1.1rem; border: 2px solid var(--brand); border-radius: 24px; background: var(--bg); color: var(--text); font: inherit; font-size: 1rem; -webkit-appearance: none; appearance: none; }
+			.tool input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+			.tool input[type="number"] { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 1rem; border: 2px solid var(--brand); border-radius: 22px; background: var(--bg); color: var(--text); font: inherit; font-size: 1rem; }
+			.tool h2 { margin: 0 0 0.6rem; font-size: 1.15rem; }
+			.tool section > * + * { margin-top: 1rem; }
+
+			/* Log, History, Progress */
+			.views { display: grid; grid-template-columns: repeat(3, 1fr); }
+			.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; margin: 0.8rem 0 1.4rem; }
+			.bar .sync { flex: 1 1 12rem; margin: 0; font-size: 0.95rem; line-height: 1.4; }
+			.bar-buttons { display: flex; gap: 0.5rem; }
+			.tool .bar-buttons button { min-height: 40px; padding: 0.2rem 1rem; }
+
+			.editing { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.6rem 0.6rem 0.6rem 1.1rem; border-radius: 22px; background: var(--pill-bg); }
+			.tool .editing button { min-height: 38px; }
+			.hint { margin-top: 0.4rem !important; }
+
+			.units { display: flex; align-items: center; gap: 0.8rem; }
+			.tool .units .choices span { min-height: 36px; padding: 0 0.9rem; }
+			.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; }
+			.fields .units { margin-top: 0.5rem; }
+
+			/* Entries in a day */
+			.day + .day { margin-top: 1.6rem; }
+			.day-name { margin: 0 0 0.4rem; font-weight: 600; }
+			.entry { display: flex; align-items: center; gap: 0.8rem; padding: 0.7rem 0; border-top: 1px solid var(--pill-bg); }
+			.entry > div { flex: 1; min-width: 0; }
+			.entry b, .entry span { display: block; }
+			.entry span { overflow-wrap: anywhere; }
+			.tool .entry button { flex: none; min-height: 38px; padding: 0.2rem 0.9rem; font-weight: 400; }
+
+			.chart { min-height: 220px; }
+			.chart svg { display: block; overflow: visible; }
+			.chart text { fill: color-mix(in srgb, var(--text) 75%, transparent); font-size: 12px; }
+			.chart .grid { stroke: var(--pill-bg); }
+			.chart .line { fill: none; stroke: var(--brand); stroke-width: 2.5; stroke-linejoin: round; }
+			.chart circle { fill: var(--brand); }
+			.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.8rem; margin: 1rem 0 0; }
+			.stats div { padding: 0.7rem 1rem; border-radius: 16px; background: var(--pill-bg); }
+			.stats dt { font-size: 0.9rem !important; }
+			.stats dd { margin: 0; font-size: 1.1rem !important; font-weight: 600; }
+
+			/* Pop-ups */
+			dialog { box-sizing: border-box; width: min(36rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); padding: 0; border: 0; border-radius: 20px; background: var(--bg); color: var(--text); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
+			dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+			html:has(dialog[open]) { overflow: hidden; }
+			.dialog-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.2rem; background: var(--bg); border-bottom: 2px solid var(--pill-bg); }
+			.dialog-head h2 { margin: 0 !important; }
+			.tool .dialog-head button { min-height: 38px; }
+			.dialog-body { padding: 1.2rem 1.2rem 1.6rem; }
+			.dialog-body > * + * { margin-top: 1rem; }
+			.dialog-body h3 { margin: 1.6rem 0 0.4rem; font-size: 1.05rem; }
+			.dialog-body p, .dialog-body ol, .dialog-body ul { margin-top: 0.4rem; margin-bottom: 0.4rem; }
+			.dialog-body ol, .dialog-body ul { padding-left: 1.4rem; }
+			.dialog-body li + li { margin-top: 0.3rem; }
+			.dialog-body li::marker { color: var(--brand); }
+			.dialog-body code { font-size: 0.95em; overflow-wrap: anywhere; }
+			.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+			.pair > * { min-width: 0; }
+			@media (max-width: 560px) { .log-top { grid-template-columns: 1fr; } }
+			.list-item { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding: 0.35rem 0; border-top: 1px solid var(--pill-bg); }
+			.tool .list-item button { min-height: 34px; padding: 0.1rem 0.8rem; font-weight: 400; }
+			.weigh { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; max-width: 22rem; border: 2px solid var(--brand); border-radius: 32px; overflow: hidden; }
+			.tool .weigh button { min-height: 60px; padding: 0; border: 0; border-radius: 0; font-size: 1.7rem; font-weight: 400; }
+			.weigh div { display: flex; align-items: baseline; justify-content: center; gap: 0.35rem; }
+			.tool .weigh input { width: 5.5ch; min-height: 56px; padding: 0; border: 0; border-radius: 0; background: none; font-size: 1.9rem; font-weight: 700; text-align: right; }
+			.weigh span { font-size: 1.1rem; }
+			.tool .weigh :focus-visible { outline-offset: -3px; }
+			.weigh-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.2rem; }
+			.live { min-height: 1.6rem; margin-top: 0.5rem !important; }
+			.goal-note { margin-top: 0.2rem !important; }
+			.more summary { cursor: pointer; font-weight: 600; }
+			.more summary::marker { color: var(--brand); }
+			.more .fields { margin-top: 0.8rem; }
+			.entry .change { display: inline !important; font-weight: 400; }
+			.range { margin-bottom: 0.5rem; }
+			.tool .range span { min-height: 38px; padding: 0 0.9rem; }
+			.chart .goal { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 6 5; opacity: 0.55; }
+			.chart .goal-label { fill: var(--text); font-weight: 600; }
+			.chart circle { fill: color-mix(in srgb, var(--brand) 45%, transparent); }
+			.goal-box { margin-top: 1.8rem !important; }
+			.goal-head { margin: 0 0 0.5rem; }
+			.meter { height: 12px; border-radius: 6px; background: var(--pill-bg); overflow: hidden; }
+			.meter span { display: block; height: 100%; border-radius: 6px; background: var(--brand); }
+			.height-ft { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+		</style>
+		<script src="../assets/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
+	</head>
+	<body>
+		<nav class="nav" id="site-nav" data-logo></nav>
+
+		<main class="tool">
+			<img class="logo" src="icon.svg" alt="">
+			<h1>Weight tracker</h1>
+
+			<div class="choices views" role="radiogroup" aria-label="View">
+				<label><input type="radio" name="view" value="log" checked><span>Log</span></label>
+				<label><input type="radio" name="view" value="history"><span>History</span></label>
+				<label><input type="radio" name="view" value="progress"><span>Progress</span></label>
+			</div>
+			<div class="bar">
+				<p class="sync muted" id="sync" role="status"></p>
+				<div class="bar-buttons">
+					<button type="button" id="open-settings">Settings</button>
+					<button type="button" id="open-guide">Guide</button>
+				</div>
+			</div>
+
+			<!-- ── Log ─────────────────────────────── -->
+			<section id="view-log">
+				<div class="editing" id="editing" hidden><span id="editing-text"></span></div>
+				<div><label for="date">Date</label><input id="date" type="date" style="max-width: 22rem"></div>
+				<div>
+					<label for="weight">Weight</label>
+					<div class="weigh-row">
+						<div class="weigh">
+							<button type="button" id="minus" aria-label="Less">−</button>
+							<div><input id="weight" type="text" inputmode="decimal" autocomplete="off"><span id="weight-unit">kg</span></div>
+							<button type="button" id="plus" aria-label="More">+</button>
+						</div>
+						<div class="choices" role="radiogroup" aria-label="Unit">
+							<label><input type="radio" name="unit" value="kg"><span>kg</span></label>
+							<label><input type="radio" name="unit" value="lb"><span>lb</span></label>
+						</div>
+					</div>
+					<p class="live muted" id="live"></p>
+					<p class="goal-note muted" id="goal-note" hidden></p>
+				</div>
+				<details class="more" id="more">
+					<summary>Body fat and waist (optional)</summary>
+					<div class="fields">
+						<div><label for="fat">Body fat (%)</label><input id="fat" type="text" inputmode="decimal" autocomplete="off"></div>
+						<div>
+							<label for="waist">Waist</label><input id="waist" type="text" inputmode="decimal" autocomplete="off">
+							<div class="units choices">
+								<label><input type="radio" name="waist-unit" value="cm" checked><span>cm</span></label>
+								<label><input type="radio" name="waist-unit" value="in"><span>in</span></label>
+							</div>
+						</div>
+					</div>
+				</details>
+				<div><label for="notes">Notes</label><textarea id="notes" rows="2" style="resize: none; overflow: hidden"></textarea></div>
+				<div class="row">
+					<button type="button" class="main" id="save">Save</button>
+					<button type="button" id="delete" hidden>Delete</button>
+				</div>
+				<p class="status" id="status" role="status"></p>
+			</section>
+
+			<!-- ── History ─────────────────────────── -->
+			<section id="view-history" hidden>
+				<div id="history"></div>
+				<div class="row"><button type="button" id="more-history" hidden>Show more</button></div>
+			</section>
+
+			<!-- ── Progress ────────────────────────── -->
+			<section id="view-progress" hidden>
+				<div class="choices range" role="radiogroup" aria-label="Range">
+					<label><input type="radio" name="range" value="30"><span>Month</span></label>
+					<label><input type="radio" name="range" value="91" checked><span>3 months</span></label>
+					<label><input type="radio" name="range" value="365"><span>Year</span></label>
+					<label><input type="radio" name="range" value="all"><span>All</span></label>
+				</div>
+				<div class="chart" id="chart"></div>
+				<dl class="stats" id="stats"></dl>
+				<div class="goal-box" id="goal-stats"></div>
+			</section>
+
+			<!-- ── Settings ────────────────────────── -->
+			<dialog id="settings" aria-labelledby="settings-title">
+				<div class="dialog-head"><h2 id="settings-title">Settings</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<h3 style="margin-top: 0">Google Sheet</h3>
+					<p class="muted">The same address and key as the workout tracker. Connecting here connects both on this device.</p>
+					<div><label for="url">Script address</label><input id="url" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+					<div><label for="key">Key</label><input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+					<div class="row"><button type="button" class="main" id="connect">Connect</button><button type="button" id="disconnect">Disconnect</button></div>
+					<p class="muted" id="connect-status" role="status"></p>
+
+					<h3>Height, for BMI</h3>
+					<div class="choices">
+						<label><input type="radio" name="height-unit" value="cm"><span>cm</span></label>
+						<label><input type="radio" name="height-unit" value="ft"><span>ft and in</span></label>
+					</div>
+					<div id="height-cm-box"><label for="height-cm">Height (cm)</label><input id="height-cm" type="text" inputmode="decimal" autocomplete="off"></div>
+					<div id="height-ft-box" class="height-ft" hidden>
+						<div><label for="height-ft">Feet</label><input id="height-ft" type="text" inputmode="numeric" autocomplete="off"></div>
+						<div><label for="height-in">Inches</label><input id="height-in" type="text" inputmode="decimal" autocomplete="off"></div>
+					</div>
+
+					<h3>Goal</h3>
+					<div class="pair">
+						<div><label for="goal">Goal weight (<span id="goal-unit">kg</span>)</label><input id="goal" type="text" inputmode="decimal" autocomplete="off"></div>
+						<div><label for="goal-date">By (optional)</label><input id="goal-date" type="date"></div>
+					</div>
+					<div class="row"><button type="button" class="main" id="save-goal">Save goal</button><button type="button" id="clear-goal">Clear goal</button></div>
+					<p class="muted" id="goal-status" role="status"></p>
+
+					<h3>Backup</h3>
+					<p class="muted">Everything on this device, as a spreadsheet file.</p>
+					<div class="row"><button type="button" id="export">Download CSV</button></div>
+				</div>
+			</dialog>
+
+			<!-- ── Guide ───────────────────────────── -->
+			<dialog id="guide" aria-labelledby="guide-title">
+				<div class="dialog-head"><h2 id="guide-title">Guide</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<h3 style="margin-top: 0">Weighing in</h3>
+					<p>Your last weight is filled in, so most days you just tap − or + and Save. Picking a day you've already logged opens it to change.</p>
+					<p>For numbers you can compare, weigh yourself at the same time each day, like first thing in the morning.</p>
+					<p>Switching between kg and lb converts the number. Your Sheet also gets every weight in kg.</p>
+
+					<h3>The 7-day average</h3>
+					<p>Weight goes up and down a kilo or two from day to day with water and food. The line on the chart averages each day with the six before it, so it shows where you're really heading. Goal stats use it too.</p>
+					<p><b>Weekly trend</b> is how fast that's changing, from your last four weeks of weigh-ins.</p>
+
+					<h3>BMI</h3>
+					<p>Worked out from your weight and the height in Settings. It's a rough guide: 18.5 to 24.9 is the usual healthy range, but it doesn't account for muscle, so very fit people often score high.</p>
+
+					<h3>Goal</h3>
+					<p>Set a goal weight, and a date if you like, in Settings. Progress then shows how far you've come since you set it, when you'd get there at your current rate, and what it would take to make your date.</p>
+
+					<h3>Saving</h3>
+					<p>Weigh-ins save on this device right away, even offline, and go to your Google Sheet when you're online. They go in a tab called "Body weight", and your height and goal in "Weight settings".</p>
+
+					<h3>Setting up your Google Sheet</h3>
+					<p>If you've set up the workout tracker, you're done: use the same address and key.</p>
+					<ol>
+						<li>Make a new Google Sheet, at <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a>.</li>
+						<li>Choose <b>Extensions → Apps Script</b>. Delete what's there and paste in the script. <button type="button" id="copy-script" style="display: inline-flex; min-height: 36px; margin-top: 0.4rem">Copy the script</button></li>
+						<li>Save, pick <b>setup</b> beside <b>Run</b>, and tap Run. Allow it (choose <b>Advanced → Go to … (unsafe)</b>, since Google hasn't reviewed your own script).</li>
+						<li>Copy the key from the <b>Execution log</b>.</li>
+						<li>Choose <b>Deploy → New deployment → Web app</b>, with <b>Execute as</b> Me and <b>Who has access</b> Anyone. Copy the address.</li>
+						<li>Paste the address and key into Settings and tap Connect.</li>
+					</ol>
+
+					<h3>Privacy</h3>
+					<p>Your weigh-ins go only to your own Google Sheet, and are kept on this device so it works offline.</p>
+				</div>
+			</dialog>
+		</main>
+
+		<script>
+// ═════════════════════════════════════════════
+// Weights as data: Sheet rows, averages, trends and goals. Nothing here touches the page.
+// ═════════════════════════════════════════════
+const B = (function () {
+	const KG_PER_LB = 0.45359237, CM_PER_IN = 2.54;
+	const ENTRIES = 'Body weight', PROFILE = 'Weight settings';
+	const COLUMNS = [
+		['Entry ID', '@'], ['Date', 'yyyy-mm-dd'], ['Weight', 'General'], ['Unit', '@'], ['Weight (kg)', 'General'], ['BMI', 'General'],
+		['Body fat (%)', 'General'], ['Waist', 'General'], ['Waist unit', '@'], ['Notes', '@'], ['Logged', '@'],
+	];
+	const PROFILE_COLUMNS = [['Setting', '@'], ['Value', '@']];
+	const PROFILE_NAMES = { height: 'Height (cm)', goal: 'Goal weight (kg)', goalDate: 'Goal date', goalSince: 'Goal set on' };
+
+	const num = v => {
+		const s = String(v === null || v === undefined ? '' : v).trim().replace(',', '.');
+		if (s === '') return '';
+		const n = Number(s);
+		return Number.isFinite(n) ? n : '';
+	};
+	const round = (n, places = 1) => Math.round(n * 10 ** places) / 10 ** places;
+	const fmt = (n, places = 1) => n === '' || n === null || n === undefined ? '' : String(round(n, places));
+	const toKg = (w, unit) => unit === 'lb' ? w * KG_PER_LB : w;
+	const fromKg = (kg, unit) => unit === 'lb' ? kg / KG_PER_LB : kg;
+	const bmi = (kg, cm) => kg && cm ? kg / (cm / 100) ** 2 : '';
+	const day = d => new Date(d + 'T12:00').getTime() / 86400000;
+	const addDays = (d, n) => new Date((day(d) + n) * 86400000).toISOString().slice(0, 10);
+
+	// ── To and from the Sheet ────────────────────
+
+	function row(e, height) {
+		const kg = toKg(e.weight, e.unit);
+		return [e.id, e.date, e.weight, e.unit, round(kg, 2), height ? round(bmi(kg, height), 1) : '', e.fat, e.waist, e.waist === '' ? '' : e.waistUnit, e.notes, e.logged];
+	}
+
+	function fromTable(table) {
+		const entries = {};
+		if (!table || !table.rows) return entries;
+		const at = {};
+		table.headers.forEach((name, i) => { at[name] = i; });
+		const get = (r, name) => at[name] === undefined ? '' : r[at[name]];
+		for (const r of table.rows) {
+			const id = String(get(r, 'Entry ID')).trim(), weight = num(get(r, 'Weight'));
+			if (!id || weight === '') continue;
+			entries[id] = {
+				id, date: String(get(r, 'Date')).slice(0, 10), weight, unit: get(r, 'Unit') === 'lb' ? 'lb' : 'kg',
+				fat: num(get(r, 'Body fat (%)')), waist: num(get(r, 'Waist')), waistUnit: get(r, 'Waist unit') === 'in' ? 'in' : 'cm',
+				notes: String(get(r, 'Notes')), logged: String(get(r, 'Logged')),
+			};
+		}
+		return entries;
+	}
+
+	function profileRows(p) {
+		return Object.keys(PROFILE_NAMES).map(k => [PROFILE_NAMES[k], p[k] === undefined ? '' : String(p[k])]);
+	}
+	function profileFrom(table) {
+		const p = {};
+		if (!table || !table.rows) return null;
+		for (const [name, value] of table.rows) {
+			const k = Object.keys(PROFILE_NAMES).find(x => PROFILE_NAMES[x] === name);
+			if (k) p[k] = k === 'goalDate' || k === 'goalSince' ? String(value).slice(0, 10) : num(value);
+		}
+		return Object.keys(p).length ? p : null;
+	}
+
+	// ── Working things out ───────────────────────
+
+	// Oldest first, with weights in kg
+	const series = entries => Object.values(entries).map(e => ({ ...e, kg: toKg(e.weight, e.unit) })).sort((a, b) => a.date.localeCompare(b.date) || a.logged.localeCompare(b.logged));
+
+	// The average of each day and the six before it, which evens out daily ups and downs
+	function averages(list) {
+		return list.map((e, i) => {
+			let sum = 0, n = 0;
+			for (let j = i; j >= 0 && day(e.date) - day(list[j].date) < 7; j--) { sum += list[j].kg; n++; }
+			return { date: e.date, kg: sum / n };
+		});
+	}
+
+	// kg per week, from a straight line through the last four weeks (null if there isn't enough)
+	function trend(list) {
+		if (!list.length) return null;
+		const end = day(list[list.length - 1].date), recent = list.filter(e => end - day(e.date) <= 28);
+		if (recent.length < 3 || end - day(recent[0].date) < 7) return null;
+		const xs = recent.map(e => day(e.date)), ys = recent.map(e => e.kg);
+		const mx = xs.reduce((a, b) => a + b) / xs.length, my = ys.reduce((a, b) => a + b) / ys.length;
+		const slope = xs.reduce((s, x, i) => s + (x - mx) * (ys[i] - my), 0) / xs.reduce((s, x) => s + (x - mx) ** 2, 0);
+		return slope * 7;
+	}
+
+	function goalStats(list, p, today) {
+		if (!p || !p.goal || !list.length) return null;
+		const avg = averages(list), now = avg[avg.length - 1].kg;
+		const since = p.goalSince || list[0].date;
+		// Where you started: your 7-day average when you set the goal
+		const before = avg.filter(a => a.date <= since), start = (before.length ? before[before.length - 1] : avg[0]).kg;
+		const left = p.goal - now, total = p.goal - start;
+		const done = total === 0 ? 1 : Math.max(0, Math.min(1, (now - start) / total));
+		const reached = Math.abs(left) < 0.05 || (total < 0 ? now <= p.goal : total > 0 ? now >= p.goal : false);
+		const perWeek = trend(list);
+		let eta = null;
+		if (!reached && perWeek && Math.sign(perWeek) === Math.sign(left) && Math.abs(perWeek) > 0.01) eta = addDays(today, Math.round(left / perWeek * 7));
+		let needed = null;
+		if (!reached && p.goalDate && p.goalDate > today) needed = left / ((day(p.goalDate) - day(today)) / 7);
+		return { now, start, left, done, reached, perWeek, eta, needed };
+	}
+
+	// ── Chart ────────────────────────────────────
+	// Dots for each weigh-in, a line for the 7-day average and a dashed line for the goal
+
+	function chart(points, line, goal, width, unit) {
+		const height = 240, left = 46, right = 12, top = 12, bottom = 28;
+		const all = points.map(p => p.v).concat(line.map(p => p.v), goal === '' ? [] : [goal]);
+		let lo = Math.min(...all), hi = Math.max(...all);
+		if (hi - lo < 1) { lo -= 0.5; hi += 0.5; }
+		const pad = (hi - lo) * 0.08;
+		lo -= pad; hi += pad;
+		const t0 = day(points[0].date), t1 = day(points[points.length - 1].date);
+		const x = d => t1 === t0 ? (left + width - right) / 2 : left + (day(d) - t0) / (t1 - t0) * (width - left - right);
+		const y = v => top + (hi - v) / (hi - lo) * (height - top - bottom);
+		const short = d => new Date(d + 'T12:00').toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
+		const grid = [hi - pad, (hi + lo) / 2, lo + pad].map(v => `<line class="grid" x1="${left}" x2="${width - right}" y1="${y(v)}" y2="${y(v)}"/><text x="${left - 8}" y="${y(v) + 4}" text-anchor="end">${fmt(v, hi - lo < 10 ? 1 : 0)}</text>`).join('');
+		const goalLine = goal === '' ? '' : `<line class="goal" x1="${left}" x2="${width - right}" y1="${y(goal)}" y2="${y(goal)}"/><text class="goal-label" x="${width - right}" y="${y(goal) - 6}" text-anchor="end">Goal ${fmt(goal)}</text>`;
+		const dots = points.map(p => `<circle cx="${x(p.date)}" cy="${y(p.v)}" r="${points.length > 60 ? 2 : 3.5}"><title>${short(p.date)}: ${fmt(p.v)} ${unit}</title></circle>`).join('');
+		const avg = line.length > 1 ? `<polyline class="line" points="${line.map(p => `${x(p.date)},${y(p.v)}`).join(' ')}"/>` : '';
+		const dates = `<text x="${left}" y="${height - 6}">${short(points[0].date)}</text>` + (points.length > 1 ? `<text x="${width - right}" y="${height - 6}" text-anchor="end">${short(points[points.length - 1].date)}</text>` : '');
+		return `<svg width="${width}" height="${height}" role="img" aria-label="Weight chart">${grid}${goalLine}${dots}${avg}${dates}</svg>`;
+	}
+
+	return { ENTRIES, PROFILE, COLUMNS, PROFILE_COLUMNS, CM_PER_IN, num, round, fmt, toKg, fromKg, bmi, day, addDays, row, fromTable, profileRows, profileFrom, series, averages, trend, goalStats, chart };
+})();
+		</script>
+
+		<script>
+(function () {
+	const $ = id => document.getElementById(id);
+	const STORE = 'weight-tracker', SHARED = 'tools-sheet';
+	const today = () => new Date().toLocaleDateString('en-CA');
+	const niceDate = (d, long) => new Date(d + 'T12:00').toLocaleDateString('en-CA', { weekday: long ? 'short' : undefined, month: 'short', day: 'numeric', year: d.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' });
+	const uuid = () => crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+	const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+	const fit = box => { box.style.height = 'auto'; box.style.height = box.scrollHeight + 4 + 'px'; };
+
+	// ── What's kept on this device ───────────────
+
+	let D;
+	try { D = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
+	D = Object.assign({ entries: {}, profile: {}, queue: [], lastSync: 0 }, D || {});
+	D.settings = Object.assign({ unit: 'kg', heightUnit: 'cm' }, D.settings || {});
+	let C = { url: '', key: '' };  // shared with the workout tracker
+	try { C = Object.assign(C, JSON.parse(localStorage.getItem(SHARED))); } catch (e) {}
+	const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(D)); } catch (e) { say('This device is out of room, so this wasn\u2019t saved.'); } };
+	const share = () => { try { localStorage.setItem(SHARED, JSON.stringify(C)); } catch (e) {} };
+	function queue(op) {
+		D.queue = D.queue.filter(o => !(o.type === 'profile' && op.type === 'profile') && !(o.id && o.id === op.id));
+		D.queue.push(op);
+		keep();
+	}
+
+	const unit = () => D.settings.unit;
+	const shown = kg => B.fromKg(kg, unit());
+	const height = () => D.profile.height || '';
+
+	// ── Syncing with the Sheet ───────────────────
+
+	let syncing = false, again = false, problem = '';
+	const connected = () => !!(C.url && C.key);
+	function toSheet(op) {
+		const cols = c => c.map(x => x[0]), formats = c => c.map(x => x[1]);
+		if (op.type === 'save') return D.entries[op.id] && { action: 'save', table: B.ENTRIES, headers: cols(B.COLUMNS), formats: formats(B.COLUMNS), rows: [B.row(D.entries[op.id], height())] };
+		if (op.type === 'delete') return { action: 'delete', table: B.ENTRIES, id: 'Entry ID', ids: [op.id] };
+		if (op.type === 'profile') return { action: 'replace', table: B.PROFILE, headers: cols(B.PROFILE_COLUMNS), formats: formats(B.PROFILE_COLUMNS), rows: B.profileRows(D.profile) };
+	}
+
+	async function sync() {
+		if (!connected()) return showSync();
+		if (syncing) { again = true; return; }
+		syncing = true;
+		problem = '';
+		showSync();
+		const sent = D.queue.slice();
+		try {
+			const answer = await fetch(C.url, { method: 'POST', body: JSON.stringify({ key: C.key, ops: sent.map(toSheet).filter(Boolean), pull: [B.ENTRIES, B.PROFILE] }) }).then(r => r.json());
+			if (!answer.ok) throw new Error(answer.error === 'key' ? 'key' : 'sheet: ' + answer.error);
+			D.queue = D.queue.filter(op => !sent.includes(op));
+			const fresh = B.fromTable(answer.tables[B.ENTRIES]);
+			for (const op of D.queue) {
+				if (op.type === 'save' && D.entries[op.id]) fresh[op.id] = D.entries[op.id];
+				if (op.type === 'delete') delete fresh[op.id];
+			}
+			D.entries = fresh;
+			const profile = B.profileFrom(answer.tables[B.PROFILE]);
+			if (profile && !D.queue.some(op => op.type === 'profile')) D.profile = profile;
+			else if (!profile && Object.keys(D.profile).length) { queue({ type: 'profile' }); again = true; }
+			D.lastSync = Date.now();
+			keep();
+			renderAll();
+		} catch (err) {
+			problem = err.message === 'key' ? 'key' : !navigator.onLine || err instanceof TypeError ? 'offline' : err.message;
+		} finally {
+			syncing = false;
+			showSync();
+			if (again) { again = false; sync(); }
+		}
+	}
+
+	function showSync() {
+		const waiting = D.queue.length, changes = waiting === 1 ? '1 change' : `${waiting} changes`;
+		let text;
+		if (!connected()) text = 'Saved on this device only. Connect a Google Sheet in Settings.';
+		else if (syncing) text = 'Syncing…';
+		else if (problem === 'key') text = 'Your Sheet says the key is wrong. Check it in Settings.';
+		else if (problem === 'offline') text = waiting ? `Offline. ${changes} will sync when you're back online.` : 'Offline. Showing what\u2019s on this device.';
+		else if (problem) text = `Couldn't sync: ${problem}.`;
+		else text = waiting ? `${changes} waiting to sync.` : 'Synced with your Sheet.';
+		$('sync').textContent = text;
+	}
+
+	// ── Views ────────────────────────────────────
+
+	const view = () => document.querySelector('[name=view]:checked').value;
+	function showView() {
+		for (const v of ['log', 'history', 'progress']) $('view-' + v).hidden = view() !== v;
+		renderAll();
+	}
+	document.querySelectorAll('[name=view]').forEach(r => r.addEventListener('change', showView));
+
+	// ── Log ──────────────────────────────────────
+	// One weigh-in a day: picking a day you've logged opens it to change.
+
+	let editing = null, value = '', touched = false;  // touched: you've changed something since it loaded
+	const step = () => unit() === 'lb' ? 0.2 : 0.1;
+	const latest = except => B.series(D.entries).filter(e => e.id !== except).pop();
+	const onDate = d => Object.values(D.entries).find(e => e.date === d);
+	function say(text) { $('status').textContent = text; }
+
+	function loadDate() {
+		const d = $('date').value || today(), e = onDate(d);
+		editing = e ? e.id : null;
+		touched = false;
+		const from = e || latest();
+		value = from ? B.round(e && e.unit === unit() ? e.weight : shown(B.toKg(from.weight, from.unit)), 1) : '';
+		$('weight').value = B.fmt(value);
+		$('fat').value = e ? B.fmt(e.fat) : '';
+		$('waist').value = e ? B.fmt(e.waist) : '';
+		if (e && e.waist !== '') document.querySelector(`[name=waist-unit][value=${e.waistUnit}]`).checked = true;
+		$('notes').value = e ? e.notes : '';
+		$('more').open = !!(e && (e.fat !== '' || e.waist !== ''));
+		requestAnimationFrame(() => fit($('notes')));
+		$('editing').hidden = !e;
+		if (e) $('editing-text').textContent = `You weighed in on ${niceDate(d, true)}. Saving changes it.`;
+		$('save').textContent = e ? 'Save changes' : 'Save';
+		$('delete').hidden = !e;
+		$('weight-unit').textContent = unit();
+		document.querySelector(`[name=unit][value=${unit()}]`).checked = true;
+		live();
+	}
+
+	// BMI and change, as you type
+	function live() {
+		const kg = value === '' ? '' : B.toKg(value, unit()), prev = latest(editing);
+		const bits = [];
+		if (kg !== '' && height()) bits.push(`BMI ${B.fmt(B.bmi(kg, height()))}`);
+		if (kg !== '' && !height()) bits.push('Add your height in Settings to see your BMI.');
+		if (kg !== '' && prev && prev.date <= ($('date').value || today())) {
+			const change = B.round(shown(kg) - shown(B.toKg(prev.weight, prev.unit)), 1);
+			bits.push(change === 0 ? `Same as ${niceDate(prev.date)}` : `${change > 0 ? '+' : '−'}${B.fmt(Math.abs(change))} ${unit()} since ${niceDate(prev.date)}`);
+		}
+		$('live').textContent = bits.join(' · ');
+		renderGoalNote();
+	}
+
+	const bump = sign => {
+		const now = B.num($('weight').value);
+		value = now === '' ? (latest() ? B.round(shown(B.toKg(latest().weight, latest().unit)), 1) : (unit() === 'lb' ? 170 : 75)) : Math.max(0, B.round(now + sign * step(), 2));
+		$('weight').value = B.fmt(value);
+		touched = true;
+		live();
+	};
+	$('minus').addEventListener('click', () => bump(-1));
+	$('plus').addEventListener('click', () => bump(1));
+	$('weight').addEventListener('input', () => { value = B.num($('weight').value); touched = true; live(); });
+	for (const id of ['fat', 'waist', 'notes']) $(id).addEventListener('input', () => { touched = true; });
+	$('weight').addEventListener('focus', () => $('weight').select());
+	$('date').addEventListener('change', () => { say(''); loadDate(); });
+	$('notes').addEventListener('input', () => fit($('notes')));
+	document.querySelectorAll('[name=unit]').forEach(r => r.addEventListener('change', () => {
+		// Switching units converts what's in the box
+		if (value !== '') value = B.round(B.fromKg(B.toKg(value, unit()), r.value), 1);
+		D.settings.unit = r.value;
+		keep();
+		$('weight').value = B.fmt(value);
+		$('weight-unit').textContent = unit();
+		live();
+	}));
+
+	$('save').addEventListener('click', () => {
+		if (value === '' || value <= 0) return say('Fill in your weight first.');
+		const old = editing && D.entries[editing];
+		const entry = {
+			id: editing || uuid(), date: $('date').value || today(), weight: value, unit: unit(),
+			fat: B.num($('fat').value), waist: B.num($('waist').value), waistUnit: document.querySelector('[name=waist-unit]:checked').value,
+			notes: $('notes').value.trim(), logged: old ? old.logged : new Date().toISOString(),
+		};
+		D.entries[entry.id] = entry;
+		queue({ type: 'save', id: entry.id });
+		say(old ? 'Updated.' : `Saved ${B.fmt(value)} ${unit()}.`);
+		loadDate();
+		sync();
+	});
+	$('delete').addEventListener('click', () => {
+		const e = D.entries[editing];
+		if (!e || !confirm(`Delete your weigh-in from ${niceDate(e.date, true)}?`)) return;
+		delete D.entries[editing];
+		queue({ type: 'delete', id: editing });
+		say('Deleted.');
+		loadDate();
+		renderAll();
+		sync();
+	});
+
+	function renderGoalNote() {
+		const g = B.goalStats(B.series(D.entries), D.profile, today());
+		$('goal-note').hidden = !g;
+		if (!g) return;
+		$('goal-note').textContent = g.reached ? `You've reached your goal of ${B.fmt(shown(D.profile.goal))} ${unit()}.` : `${B.fmt(Math.abs(shown(g.now) - shown(D.profile.goal)))} ${unit()} to your goal of ${B.fmt(shown(D.profile.goal))} ${unit()}, going by your 7-day average.`;
+	}
+
+	// ── History ──────────────────────────────────
+
+	let count = 20;
+	function renderHistory() {
+		const list = B.series(D.entries);
+		const rows = list.map((e, i) => ({ e, prev: list[i - 1] })).reverse();
+		$('history').replaceChildren(...(rows.length ? rows.slice(0, count).map(({ e, prev }) => {
+			const kg = B.toKg(e.weight, e.unit), change = prev ? B.round(shown(kg) - shown(prev.kg), 1) : null;
+			const details = [height() && `BMI ${B.fmt(B.bmi(kg, height()))}`, e.fat !== '' && `${B.fmt(e.fat)}% body fat`, e.waist !== '' && `${B.fmt(e.waist)} ${e.waistUnit} waist`].filter(Boolean).join(' · ');
+			const button = el('button', { type: 'button', textContent: 'Edit' });
+			button.setAttribute('aria-label', `Edit ${niceDate(e.date)}`);
+			button.addEventListener('click', () => {
+				document.querySelector('[name=view][value=log]').checked = true;
+				showView();
+				$('date').value = e.date;
+				say('');
+				loadDate();
+				scrollTo({ top: 0, behavior: 'smooth' });
+			});
+			return el('div', { className: 'entry' },
+				el('div', {},
+					el('span', { className: 'muted', textContent: niceDate(e.date, true) }),
+					el('b', { textContent: `${B.fmt(shown(kg))} ${unit()}` }, ...(change === null ? [] : [el('span', { className: 'change muted', textContent: change === 0 ? ' no change' : ` ${change > 0 ? '+' : '−'}${B.fmt(Math.abs(change))}` })])),
+					...(details ? [el('span', { className: 'muted', textContent: details })] : []),
+					...(e.notes ? [el('span', { className: 'muted', textContent: e.notes })] : [])),
+				button);
+		}) : [el('p', { className: 'muted', textContent: 'Nothing logged yet.' })]));
+		$('more-history').hidden = rows.length <= count;
+	}
+	$('more-history').addEventListener('click', () => { count += 20; renderHistory(); });
+
+	// ── Progress ─────────────────────────────────
+
+	function renderProgress() {
+		const all = B.series(D.entries), range = document.querySelector('[name=range]:checked').value;
+		if (!all.length) {
+			$('chart').replaceChildren(el('p', { className: 'muted', textContent: 'Log a weigh-in to see your progress here.' }));
+			$('stats').replaceChildren();
+			$('goal-stats').replaceChildren();
+			return;
+		}
+		const end = all[all.length - 1].date, from = range === 'all' ? '' : B.addDays(end, -Number(range));
+		const avg = B.averages(all), list = all.filter(e => e.date >= from), line = avg.filter(a => a.date >= from);
+		const goal = D.profile.goal ? B.round(shown(D.profile.goal), 1) : '';
+		$('chart').innerHTML = B.chart(list.map(e => ({ date: e.date, v: shown(e.kg) })), line.map(a => ({ date: a.date, v: shown(a.kg) })), goal, $('chart').clientWidth || 600, unit());  // only numbers and dates go in
+
+		const u = ` ${unit()}`, signed = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${B.fmt(Math.abs(v))}${u}`;
+		const last = list[list.length - 1], per = B.trend(all);
+		const stat = (t, v, s) => el('div', {}, el('dt', { textContent: t }), el('dd', { textContent: v }), el('span', { className: 'muted', textContent: s }));
+		$('stats').replaceChildren(
+			stat('Latest', B.fmt(shown(last.kg)) + u, niceDate(last.date)),
+			stat('7-day average', B.fmt(shown(line[line.length - 1].kg)) + u, height() ? `BMI ${B.fmt(B.bmi(line[line.length - 1].kg, height()))}` : 'Add your height for BMI'),
+			stat('Change', signed(B.round(shown(last.kg) - shown(list[0].kg), 1)), list.length > 1 ? `since ${niceDate(list[0].date)}` : 'Only one weigh-in'),
+			stat('Weekly trend', per === null ? 'Not enough yet' : `${signed(B.round(shown(per), 2))}`, per === null ? 'Needs a week or more of weigh-ins' : 'per week, last 4 weeks'),
+			stat('Lowest', B.fmt(shown(Math.min(...list.map(e => e.kg)))) + u, niceDate(list.reduce((a, b) => b.kg < a.kg ? b : a).date)),
+			stat('Highest', B.fmt(shown(Math.max(...list.map(e => e.kg)))) + u, niceDate(list.reduce((a, b) => b.kg > a.kg ? b : a).date)),
+		);
+
+		const g = B.goalStats(all, D.profile, today());
+		if (!g) {
+			$('goal-stats').replaceChildren(el('p', { className: 'muted', textContent: 'Set a goal weight in Settings to see how you\u2019re doing.' }));
+			return;
+		}
+		const deadline = D.profile.goalDate ? ` by ${niceDate(D.profile.goalDate)}` : '';
+		$('goal-stats').replaceChildren(
+			el('p', { className: 'goal-head' }, el('b', { textContent: `Goal: ${B.fmt(shown(D.profile.goal))}${u}${deadline}` })),
+			el('div', { className: 'meter' }, el('span', { style: `width: ${Math.round(g.done * 100)}%` })),
+			el('dl', { className: 'stats' },
+				stat('To go', g.reached ? 'Reached' : B.fmt(Math.abs(shown(g.now) - shown(D.profile.goal))) + u, 'from your 7-day average'),
+				stat('Done', `${Math.round(g.done * 100)}%`, `of the way from ${B.fmt(shown(g.start))}${u}`),
+				stat('At this rate', g.reached ? 'You\u2019re there' : g.eta ? niceDate(g.eta) : 'No date yet', g.reached ? '' : g.eta ? 'when you\u2019d reach it' : 'trend isn\u2019t heading there'),
+				...(g.needed === null ? [] : [stat('Needed', `${signed(B.round(shown(g.needed), 2))}`, `per week to make ${niceDate(D.profile.goalDate)}`)]),
+			));
+	}
+	document.querySelectorAll('[name=range]').forEach(r => r.addEventListener('change', renderProgress));
+	let resized;
+	addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { if (view() === 'progress') renderProgress(); }, 150); });
+
+	// ── Pop-ups ──────────────────────────────────
+
+	document.querySelectorAll('dialog').forEach(d => {
+		d.querySelector('[data-close]').addEventListener('click', () => d.close());
+		d.addEventListener('click', e => { if (e.target === d) d.close(); });
+	});
+	$('open-guide').addEventListener('click', () => $('guide').showModal());
+
+	function showHeight() {
+		const cm = height(), imperial = D.settings.heightUnit === 'ft';
+		document.querySelector(`[name=height-unit][value=${D.settings.heightUnit}]`).checked = true;
+		$('height-cm-box').hidden = imperial;
+		$('height-ft-box').hidden = !imperial;
+		$('height-cm').value = cm ? B.fmt(cm, 0) : '';
+		const inches = cm ? Math.round(cm / B.CM_PER_IN) : '';
+		$('height-ft').value = inches === '' ? '' : Math.floor(inches / 12);
+		$('height-in').value = inches === '' ? '' : inches % 12;
+	}
+
+	$('open-settings').addEventListener('click', () => {
+		$('url').value = C.url;
+		$('key').value = C.key;
+		$('connect-status').textContent = connected() ? $('sync').textContent : '';
+		showHeight();
+		$('goal').value = D.profile.goal ? B.fmt(shown(D.profile.goal)) : '';
+		$('goal-unit').textContent = unit();
+		$('goal-date').value = D.profile.goalDate || '';
+		$('goal-status').textContent = '';
+		$('settings').showModal();
+	});
+
+	$('connect').addEventListener('click', async () => {
+		const url = $('url').value.trim(), key = $('key').value.trim();
+		if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) {
+			$('connect-status').textContent = 'That address doesn\u2019t look right. It starts with https://script.google.com/macros/s/ and ends with /exec.';
+			return;
+		}
+		if (!key) { $('connect-status').textContent = 'Paste in the key too.'; return; }
+		C = { url, key };
+		share();
+		$('connect-status').textContent = 'Connecting…';
+		await sync();
+		$('connect-status').textContent = problem ? $('sync').textContent : 'Connected. Your weigh-ins are syncing with your Sheet.';
+	});
+	$('disconnect').addEventListener('click', () => {
+		C = { url: '', key: '' };
+		share();
+		$('url').value = $('key').value = '';
+		problem = '';
+		$('connect-status').textContent = 'Disconnected on this device, for both trackers. Your data stays here and in your Sheet.';
+		showSync();
+	});
+
+	function setProfile(changes) {
+		Object.assign(D.profile, changes);
+		queue({ type: 'profile' });
+		renderAll();
+		sync();
+	}
+	document.querySelectorAll('[name=height-unit]').forEach(r => r.addEventListener('change', () => { D.settings.heightUnit = r.value; keep(); showHeight(); }));
+	$('height-cm').addEventListener('change', () => { const v = B.num($('height-cm').value); setProfile({ height: v > 50 && v < 260 ? v : '' }); });
+	for (const id of ['height-ft', 'height-in']) $(id).addEventListener('change', () => {
+		const ft = B.num($('height-ft').value) || 0, inch = B.num($('height-in').value) || 0, cm = (ft * 12 + inch) * B.CM_PER_IN;
+		setProfile({ height: cm > 50 && cm < 260 ? B.round(cm, 1) : '' });
+	});
+	$('save-goal').addEventListener('click', () => {
+		const v = B.num($('goal').value), d = $('goal-date').value;
+		if (!(v > 0)) { $('goal-status').textContent = 'Fill in a goal weight first.'; return; }
+		if (d && d <= today()) { $('goal-status').textContent = 'Pick a target date in the future, or leave it blank.'; return; }
+		const kg = B.round(B.toKg(v, unit()), 2), changed = !D.profile.goal || Math.abs(kg - D.profile.goal) > 0.01;
+		setProfile({ goal: kg, goalDate: d, goalSince: changed ? today() : D.profile.goalSince || today() });
+		$('goal-status').textContent = 'Goal saved.';
+	});
+	$('clear-goal').addEventListener('click', () => {
+		setProfile({ goal: '', goalDate: '', goalSince: '' });
+		$('goal').value = $('goal-date').value = '';
+		$('goal-status').textContent = 'Goal cleared.';
+	});
+
+	$('copy-script').addEventListener('click', async () => {
+		const button = $('copy-script');
+		try {
+			const text = fetch('../assets/sheet-script.gs').then(r => { if (!r.ok) throw new Error(); return r.text(); });
+			if (window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(t => new Blob([t], { type: 'text/plain' })) })]);
+			else await navigator.clipboard.writeText(await text);
+			button.textContent = 'Copied';
+		} catch (e) {
+			button.textContent = 'Couldn\u2019t copy';
+			open('../assets/sheet-script.gs', '_blank', 'noopener');
+		}
+		setTimeout(() => { button.textContent = 'Copy the script'; }, 2000);
+	});
+
+	$('export').addEventListener('click', () => {
+		const cell = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+		const lines = [B.COLUMNS.map(c => c[0])].concat(B.series(D.entries).map(e => B.row(e, height())));
+		const link = el('a', { href: URL.createObjectURL(new Blob([lines.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' })), download: `weight-${today()}.csv` });
+		link.click();
+		setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+	});
+
+	// ── Starting up ──────────────────────────────
+
+	function renderAll() {
+		if (view() === 'log') { if (touched) live(); else loadDate(); }  // never wipe what you're typing
+		if (view() === 'history') renderHistory();
+		if (view() === 'progress') renderProgress();
+	}
+
+	$('date').value = today();
+	loadDate();
+	showSync();
+	sync();
+	addEventListener('online', sync);
+	document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - D.lastSync > 60000) sync(); });
+})();
+		</script>
+	</body>
+</html>

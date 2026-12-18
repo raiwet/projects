@@ -2,10 +2,11 @@
 	Google Sheet script for raiwet.ca/tools
 
 	Lets the tools save to and read from this Sheet. Each tool keeps its own
-	tabs (the workout tracker uses "Sets" and "Exercises"), so more tools can
-	share this Sheet and this script.
+	tabs, so they all share this Sheet and this script:
+	  Workout tracker: "Sets" and "Exercises"
+	  Weight tracker: "Body weight" and "Weight settings"
 
-	How to set it up is in the workout tracker's Guide.
+	How to set it up is in either tracker's Guide.
 */
 
 // Run this once from the editor. It makes your key and shows it in the Execution log.

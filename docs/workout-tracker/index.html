@@ -164,7 +164,7 @@
 						</div>
 					</div>
 
-					<div style="margin-top: 1rem"><label for="notes">Notes</label><textarea id="notes" rows="2"></textarea></div>
+					<div style="margin-top: 1rem"><label for="notes">Notes</label><textarea id="notes" rows="2" style="resize: none; overflow: hidden"></textarea></div>
 					<div class="row">
 						<button type="button" class="main" id="save">Save</button>
 						<button type="button" id="delete" hidden>Delete</button>
@@ -457,6 +457,14 @@ const W = (function () {
 	try { D = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
 	D = Object.assign({ entries: {}, exercises: W.STARTERS.slice(), queue: [], lastSync: 0 }, D || {});
 	D.settings = Object.assign({ url: '', key: '', unit: 'kg', stepKg: 2.5, stepLb: 5 }, D.settings || {});
+	// The Sheet address and key are shared with the other tools that use the Sheet
+	const SHARED = 'tools-sheet';
+	try {
+		const shared = JSON.parse(localStorage.getItem(SHARED));
+		if (shared && shared.url) Object.assign(D.settings, { url: shared.url, key: shared.key });
+		else if (D.settings.url) localStorage.setItem(SHARED, JSON.stringify({ url: D.settings.url, key: D.settings.key }));
+	} catch (e) {}
+	const share = () => { try { localStorage.setItem(SHARED, JSON.stringify({ url: D.settings.url, key: D.settings.key })); } catch (e) {} };
 	const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(D)); } catch (e) { say('This device is out of room, so this wasn\u2019t saved.'); } };
 
 	function queue(op) {
@@ -621,6 +629,7 @@ const W = (function () {
 		$('weights').hidden = form.type !== 'Weights';
 		$('cardio').hidden = form.type !== 'Cardio';
 		$('notes').value = form.notes;
+		requestAnimationFrame(() => fit($('notes')));
 		if (form.type === 'Weights') {
 			document.querySelector(`[name=unit][value=${form.unit}]`).checked = true;
 			$('weight-head').textContent = `Weight (${form.unit})`;
@@ -658,13 +667,13 @@ const W = (function () {
 		$('weight-head').textContent = `Weight (${form.unit})`;
 	}));
 	document.querySelectorAll('[name=dist-unit]').forEach(r => r.addEventListener('change', () => { form.distUnit = r.value; form.sets[0].distUnit = r.value; }));
-	$('notes').addEventListener('input', () => { form.notes = $('notes').value; });
+	// Notes grow as you type more lines
+	const fit = box => { box.style.height = 'auto'; box.style.height = box.scrollHeight + 4 + 'px'; };
+	$('notes').addEventListener('input', () => { form.notes = $('notes').value; fit($('notes')); });
 	$('add-set').addEventListener('click', () => {
 		const last = form.sets[form.sets.length - 1];
 		form.sets.push({ weight: last.weight, unit: form.unit, reps: last.reps });
-		renderForm();
-		const inputs = $('sets').querySelectorAll('input');
-		inputs[inputs.length - 2].focus();
+		renderForm();  // no focus, so the keyboard stays closed
 	});
 
 	function say(text) { $('status').textContent = text; }
@@ -825,6 +834,7 @@ const W = (function () {
 		if (!key) { $('connect-status').textContent = 'Paste in the key too.'; return; }
 		Object.assign(D.settings, { url, key });
 		keep();
+		share();
 		$('connect-status').textContent = 'Connecting…';
 		await sync();
 		$('connect-status').textContent = problem ? $('sync').textContent : 'Connected. Your workouts are syncing with your Sheet.';
@@ -832,6 +842,7 @@ const W = (function () {
 	$('disconnect').addEventListener('click', () => {
 		Object.assign(D.settings, { url: '', key: '' });
 		keep();
+		share();
 		$('url').value = $('key').value = '';
 		problem = '';
 		$('connect-status').textContent = 'Disconnected. Your workouts stay on this device and in your Sheet.';
@@ -884,14 +895,14 @@ const W = (function () {
 	$('copy-script').addEventListener('click', async () => {
 		const button = $('copy-script');
 		try {
-			const text = fetch('sheet-script.gs').then(r => { if (!r.ok) throw new Error(); return r.text(); });
+			const text = fetch('../assets/sheet-script.gs').then(r => { if (!r.ok) throw new Error(); return r.text(); });
 			// Safari needs the copy to start right at the tap, so it's given the download to wait for
 			if (window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(t => new Blob([t], { type: 'text/plain' })) })]);
 			else await navigator.clipboard.writeText(await text);
 			button.textContent = 'Copied';
 		} catch (e) {
 			button.textContent = 'Couldn\u2019t copy';
-			open('sheet-script.gs', '_blank', 'noopener');
+			open('../assets/sheet-script.gs', '_blank', 'noopener');
 		}
 		setTimeout(() => { button.textContent = 'Copy the script'; }, 2000);
 	});

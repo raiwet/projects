@@ -12,6 +12,7 @@ main, folder: /docs). This README isn't on the website.
 | [Password generator](https://raiwet.ca/tools/password-generator/) | `docs/password-generator/` |
 | [QR code maker](https://raiwet.ca/tools/qr-code-maker/) | `docs/qr-code-maker/` |
 | [Text cleaner](https://raiwet.ca/tools/text-cleaner/) | `docs/text-cleaner/` |
+| [Weight tracker](https://raiwet.ca/tools/weight-tracker/) | `docs/weight-tracker/` |
 | [Workout tracker](https://raiwet.ca/tools/workout-tracker/) | `docs/workout-tracker/` |
 
 ## Adding a tool
@@ -23,10 +24,10 @@ main, folder: /docs). This README isn't on the website.
 
 ## Google Sheet
 
-The workout tracker saves to a Google Sheet through
-`docs/workout-tracker/sheet-script.gs`, which you paste into the Sheet's Apps
-Script (the steps are in the tracker's Guide). Each tool keeps its own tabs, so
-other tools can share the same Sheet, script, address and key.
+The workout and weight trackers save to one Google Sheet through
+`docs/assets/sheet-script.gs`, which you paste into the Sheet's Apps Script
+(the steps are in either tracker's Guide). Each tool keeps its own tabs, and
+they share the address and key, so connecting one connects both on that device.
 
 ## Two looks
 
