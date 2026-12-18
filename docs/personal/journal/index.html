@@ -239,7 +239,7 @@
 
 			<!-- ── Write ───────────────────────────── -->
 			<section id="view-log">
-				<div class="drafted" id="draft" hidden><span id="draft-text"></span><button type="button" id="discard">Throw out</button></div>
+				<div class="drafted" id="draft" hidden><span id="draft-text"></span><button type="button" id="discard">Discard</button></div>
 				<div><label for="date">Date</label><input id="date" type="date" style="max-width: 22rem"></div>
 
 				<!-- What you posted that day -->
@@ -885,12 +885,12 @@ const J = (function () {
 	$('title').addEventListener('input', changed);
 	$('text').addEventListener('input', () => { fit($('text')); countWords(); changed(); });
 	$('date').addEventListener('change', () => { clearTimeout(draftTimer); say(''); $('draft-status').textContent = ''; loadDate(); });
-	$('discard').addEventListener('click', () => {  // throws out a draft, back to what was posted (or blank)
+	$('discard').addEventListener('click', () => {  // discards a draft, back to what was posted (or blank)
 		delete D.drafts[$('date').value || today()];
 		keep();
 		$('draft-status').textContent = '';
 		loadDate();
-		say('Draft thrown out.');
+		say('Draft discarded.');
 	});
 
 	// Emoji: your last five, or one of your own in the dashed pill
