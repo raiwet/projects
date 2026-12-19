@@ -158,6 +158,7 @@
 			#bodyweight .sets-head { margin-top: 1rem; }
 			.ex-info { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 1rem; }
 			.ex-info .hint:empty { display: none; }
+			.ex-info .ex-about { order: -1; flex: 1 0 100%; margin: 0.5rem 0 0; white-space: pre-line; line-height: 1.5; }
 			.tool .button.video { display: inline-flex; flex: none; align-items: center; gap: 0.45rem; min-height: 38px; margin-top: 0.4rem; padding: 0.2rem 1rem 0.2rem 0.8rem; text-decoration: none; }
 			.button.video svg { fill: none; stroke: currentColor; stroke-width: 2; }
 			.ex-group h4 { margin: 1rem 0 0.3rem; font-size: 0.95rem; color: var(--text-muted); }
@@ -194,6 +195,7 @@
 				</div>
 				<div class="ex-info">
 					<p class="hint muted" id="last"></p>
+					<p class="ex-about" id="ex-about" hidden></p>
 					<a class="button video" id="video" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M10 8.5v7l6-3.5z" fill="currentColor"/></svg><span>Watch demo</span></a>
 				</div>
 
@@ -331,6 +333,7 @@
 							<label><input type="radio" name="new-measure" value="time"><span>Time held</span></label>
 						</div>
 					</fieldset>
+					<div><label for="new-about">Description <span class="muted">(optional)</span></label><textarea id="new-about" rows="3" maxlength="600" placeholder="How to do it, what to watch for…"></textarea></div>
 					<div><label for="new-video">Demo video <span class="muted">(optional)</span></label><input id="new-video" type="url" inputmode="url" autocomplete="off" placeholder="https://youtube.com/shorts/…"></div>
 					<p class="muted" id="new-status" role="status"></p>
 					<div class="row"><button class="main" id="new-go">Add</button></div>
@@ -357,7 +360,7 @@
 					</section>
 					<section class="part">
 					<h3>Demo videos</h3>
-					<p>Any exercise can have a link to a video showing how it's done, like a YouTube Short. Add it when you make the exercise, or in <b>Settings → Exercises → Edit</b>. A <b>Watch demo</b> button then shows when you pick it, and opens the video in the YouTube app or a new tab.</p>
+					<p>Any exercise can have a link to a video showing how it's done, like a YouTube Short. Add it when you make the exercise, or in <b>Settings → Exercises → Edit</b>, along with a short description of how to do it, which shows under the exercise when you pick it. A <b>Watch demo</b> button then shows when you pick it, and opens the video in the YouTube app or a new tab.</p>
 					</section>
 					<section class="part">
 					<h3>History and Progress</h3>
@@ -408,7 +411,7 @@ const W = (function () {
 		['Time (min)', 'General'], ['Distance', 'General'], ['Distance unit', '@'], ['Intensity', 'General'],
 		['Notes', '@'], ['Logged', '@'],
 	];
-	const EXERCISE_COLUMNS = [['Name', '@'], ['Type', '@'], ['Unit', '@'], ['Video', '@']];
+	const EXERCISE_COLUMNS = [['Name', '@'], ['Type', '@'], ['Unit', '@'], ['Video', '@'], ['Description', '@']];
 
 	// The kinds of exercise, in the order they're listed. Bodyweight ones count reps or time held
 	// (their unit is 'reps' or 'time'); Cardio's unit is its distance unit.
@@ -488,7 +491,7 @@ const W = (function () {
 			if (!name || seen.has(name.toLowerCase())) continue;
 			seen.add(name.toLowerCase());
 			const type = typeOf(row[i('Type')]), unit = String(row[i('Unit')] || '');
-			list.push({ name, type, unit: type === 'Bodyweight' && unit !== 'time' ? 'reps' : unit, video: i('Video') < 0 ? '' : String(row[i('Video')] || '').trim() });
+			list.push({ name, type, unit: type === 'Bodyweight' && unit !== 'time' ? 'reps' : unit, video: i('Video') < 0 ? '' : String(row[i('Video')] || '').trim(), about: i('Description') < 0 ? '' : String(row[i('Description')] || '').trim() });
 		}
 		return list;
 	}
@@ -647,7 +650,7 @@ const W = (function () {
 		if (op.type === 'save') return D.entries[op.id] && { action: 'save', table: W.SETS, headers: headers(W.SET_COLUMNS), formats: formats(W.SET_COLUMNS), rows: W.rows(D.entries[op.id]) };
 		if (op.type === 'delete') return { action: 'delete', table: W.SETS, id: 'Entry ID', ids: [op.id] };
 		if (op.type === 'prefs') return { action: 'replace', table: PREFS, headers: ['Setting', 'Value'], formats: ['@', '@'], rows: PREF_NAMES.map(([k, name]) => [name, String(D.settings[k])]) };
-		if (op.type === 'exercises') return { action: 'replace', table: W.EXERCISES, headers: headers(W.EXERCISE_COLUMNS), formats: formats(W.EXERCISE_COLUMNS), rows: D.exercises.map(e => [e.name, e.type, e.unit, e.video || '']) };
+		if (op.type === 'exercises') return { action: 'replace', table: W.EXERCISES, headers: headers(W.EXERCISE_COLUMNS), formats: formats(W.EXERCISE_COLUMNS), rows: D.exercises.map(e => [e.name, e.type, e.unit, e.video || '', e.about || '']) };
 	}
 
 	// Tells apart being offline from the Sheet not answering (a wrong address, or not shared with Anyone)
@@ -773,6 +776,8 @@ const W = (function () {
 
 	// The demo video for the exercise, if it has one: opens in the YouTube app, or a new tab
 	function showVideo(ex) {
+		$('ex-about').textContent = ex && ex.about ? ex.about : '';
+		$('ex-about').hidden = !(ex && ex.about);
 		const ok = !!(ex && /^https?:\/\//i.test(ex.video || ''));
 		$('video').hidden = !ok;
 		if (ok) { $('video').href = ex.video; $('video').setAttribute('aria-label', `Watch a demo of ${ex.name}`); }
@@ -1162,7 +1167,7 @@ const W = (function () {
 				renderPicker();
 				sync();
 			});
-			const bits = [type === 'Bodyweight' ? (e.unit === 'time' ? 'time held' : 'reps') : '', e.video ? 'video' : ''].filter(Boolean).join(' · ');
+			const bits = [type === 'Bodyweight' ? (e.unit === 'time' ? 'time held' : 'reps') : '', e.about ? 'description' : '', e.video ? 'video' : ''].filter(Boolean).join(' · ');
 			return el('div', { className: 'list-item' }, el('span', {}, e.name + ' ', el('span', { className: 'muted', textContent: bits })), el('span', { className: 'item-buttons' }, edit, remove));
 		}))));
 	}
@@ -1185,6 +1190,7 @@ const W = (function () {
 		document.querySelectorAll('[name=new-type]').forEach(r => { r.checked = r.value === (ex ? ex.type : 'Weights'); r.disabled = !!ex; });
 		document.querySelectorAll('[name=new-measure]').forEach(r => { r.checked = r.value === (ex && ex.unit === 'time' ? 'time' : 'reps'); r.disabled = !!used; });
 		$('new-video').value = ex ? ex.video || '' : '';
+		$('new-about').value = ex ? ex.about || '' : '';
 		$('new-status').textContent = '';
 		showMeasure();
 		$('new-exercise').showModal();
@@ -1195,15 +1201,16 @@ const W = (function () {
 	$('new-form').addEventListener('submit', e => {
 		e.preventDefault();
 		const name = $('new-name').value.trim().replace(/\s+/g, ' '), type = document.querySelector('[name=new-type]:checked').value;
-		const measure = document.querySelector('[name=new-measure]:checked').value, video = $('new-video').value.trim();
+		const measure = document.querySelector('[name=new-measure]:checked').value, video = $('new-video').value.trim(), about = $('new-about').value.trim();
 		if (video && !/^https?:\/\/\S+$/i.test(video)) return void ($('new-status').textContent = 'The video link should start with https://');
 		if (changing) {
 			changing.video = video;
+			changing.about = about;
 			if (changing.type === 'Bodyweight') changing.unit = measure;
 		} else {
 			if (!name) return void ($('new-status').textContent = 'Give it a name first.');
 			if (D.exercises.some(x => x.name.toLowerCase() === name.toLowerCase())) return void ($('new-status').textContent = 'That one\u2019s already in the list.');
-			D.exercises.push({ name, type, unit: type === 'Cardio' ? 'km' : type === 'Bodyweight' ? measure : '', video });
+			D.exercises.push({ name, type, unit: type === 'Cardio' ? 'km' : type === 'Bodyweight' ? measure : '', video, about });
 		}
 		queue({ type: 'exercises' });
 		$('new-exercise').close();

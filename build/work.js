@@ -13,7 +13,7 @@ const W = (function () {
 		['Time (min)', 'General'], ['Distance', 'General'], ['Distance unit', '@'], ['Intensity', 'General'],
 		['Notes', '@'], ['Logged', '@'],
 	];
-	const EXERCISE_COLUMNS = [['Name', '@'], ['Type', '@'], ['Unit', '@'], ['Video', '@']];
+	const EXERCISE_COLUMNS = [['Name', '@'], ['Type', '@'], ['Unit', '@'], ['Video', '@'], ['Description', '@']];
 
 	// The kinds of exercise, in the order they're listed. Bodyweight ones count reps or time held
 	// (their unit is 'reps' or 'time'); Cardio's unit is its distance unit.
@@ -93,7 +93,7 @@ const W = (function () {
 			if (!name || seen.has(name.toLowerCase())) continue;
 			seen.add(name.toLowerCase());
 			const type = typeOf(row[i('Type')]), unit = String(row[i('Unit')] || '');
-			list.push({ name, type, unit: type === 'Bodyweight' && unit !== 'time' ? 'reps' : unit, video: i('Video') < 0 ? '' : String(row[i('Video')] || '').trim() });
+			list.push({ name, type, unit: type === 'Bodyweight' && unit !== 'time' ? 'reps' : unit, video: i('Video') < 0 ? '' : String(row[i('Video')] || '').trim(), about: i('Description') < 0 ? '' : String(row[i('Description')] || '').trim() });
 		}
 		return list;
 	}
@@ -252,7 +252,7 @@ const W = (function () {
 		if (op.type === 'save') return D.entries[op.id] && { action: 'save', table: W.SETS, headers: headers(W.SET_COLUMNS), formats: formats(W.SET_COLUMNS), rows: W.rows(D.entries[op.id]) };
 		if (op.type === 'delete') return { action: 'delete', table: W.SETS, id: 'Entry ID', ids: [op.id] };
 		if (op.type === 'prefs') return { action: 'replace', table: PREFS, headers: ['Setting', 'Value'], formats: ['@', '@'], rows: PREF_NAMES.map(([k, name]) => [name, String(D.settings[k])]) };
-		if (op.type === 'exercises') return { action: 'replace', table: W.EXERCISES, headers: headers(W.EXERCISE_COLUMNS), formats: formats(W.EXERCISE_COLUMNS), rows: D.exercises.map(e => [e.name, e.type, e.unit, e.video || '']) };
+		if (op.type === 'exercises') return { action: 'replace', table: W.EXERCISES, headers: headers(W.EXERCISE_COLUMNS), formats: formats(W.EXERCISE_COLUMNS), rows: D.exercises.map(e => [e.name, e.type, e.unit, e.video || '', e.about || '']) };
 	}
 
 	// Tells apart being offline from the Sheet not answering (a wrong address, or not shared with Anyone)
@@ -378,6 +378,8 @@ const W = (function () {
 
 	// The demo video for the exercise, if it has one: opens in the YouTube app, or a new tab
 	function showVideo(ex) {
+		$('ex-about').textContent = ex && ex.about ? ex.about : '';
+		$('ex-about').hidden = !(ex && ex.about);
 		const ok = !!(ex && /^https?:\/\//i.test(ex.video || ''));
 		$('video').hidden = !ok;
 		if (ok) { $('video').href = ex.video; $('video').setAttribute('aria-label', `Watch a demo of ${ex.name}`); }
@@ -767,7 +769,7 @@ const W = (function () {
 				renderPicker();
 				sync();
 			});
-			const bits = [type === 'Bodyweight' ? (e.unit === 'time' ? 'time held' : 'reps') : '', e.video ? 'video' : ''].filter(Boolean).join(' · ');
+			const bits = [type === 'Bodyweight' ? (e.unit === 'time' ? 'time held' : 'reps') : '', e.about ? 'description' : '', e.video ? 'video' : ''].filter(Boolean).join(' · ');
 			return el('div', { className: 'list-item' }, el('span', {}, e.name + ' ', el('span', { className: 'muted', textContent: bits })), el('span', { className: 'item-buttons' }, edit, remove));
 		}))));
 	}
@@ -790,6 +792,7 @@ const W = (function () {
 		document.querySelectorAll('[name=new-type]').forEach(r => { r.checked = r.value === (ex ? ex.type : 'Weights'); r.disabled = !!ex; });
 		document.querySelectorAll('[name=new-measure]').forEach(r => { r.checked = r.value === (ex && ex.unit === 'time' ? 'time' : 'reps'); r.disabled = !!used; });
 		$('new-video').value = ex ? ex.video || '' : '';
+		$('new-about').value = ex ? ex.about || '' : '';
 		$('new-status').textContent = '';
 		showMeasure();
 		$('new-exercise').showModal();
@@ -800,15 +803,16 @@ const W = (function () {
 	$('new-form').addEventListener('submit', e => {
 		e.preventDefault();
 		const name = $('new-name').value.trim().replace(/\s+/g, ' '), type = document.querySelector('[name=new-type]:checked').value;
-		const measure = document.querySelector('[name=new-measure]:checked').value, video = $('new-video').value.trim();
+		const measure = document.querySelector('[name=new-measure]:checked').value, video = $('new-video').value.trim(), about = $('new-about').value.trim();
 		if (video && !/^https?:\/\/\S+$/i.test(video)) return void ($('new-status').textContent = 'The video link should start with https://');
 		if (changing) {
 			changing.video = video;
+			changing.about = about;
 			if (changing.type === 'Bodyweight') changing.unit = measure;
 		} else {
 			if (!name) return void ($('new-status').textContent = 'Give it a name first.');
 			if (D.exercises.some(x => x.name.toLowerCase() === name.toLowerCase())) return void ($('new-status').textContent = 'That one\u2019s already in the list.');
-			D.exercises.push({ name, type, unit: type === 'Cardio' ? 'km' : type === 'Bodyweight' ? measure : '', video });
+			D.exercises.push({ name, type, unit: type === 'Cardio' ? 'km' : type === 'Bodyweight' ? measure : '', video, about });
 		}
 		queue({ type: 'exercises' });
 		$('new-exercise').close();

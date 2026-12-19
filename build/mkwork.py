@@ -134,6 +134,7 @@ work_only='''
 			#bodyweight .sets-head { margin-top: 1rem; }
 			.ex-info { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 1rem; }
 			.ex-info .hint:empty { display: none; }
+			.ex-info .ex-about { order: -1; flex: 1 0 100%; margin: 0.5rem 0 0; white-space: pre-line; line-height: 1.5; }
 			.tool .button.video { display: inline-flex; flex: none; align-items: center; gap: 0.45rem; min-height: 38px; margin-top: 0.4rem; padding: 0.2rem 1rem 0.2rem 0.8rem; text-decoration: none; }
 			.button.video svg { fill: none; stroke: currentColor; stroke-width: 2; }
 			.ex-group h4 { margin: 1rem 0 0.3rem; font-size: 0.95rem; color: var(--text-muted); }
@@ -167,6 +168,7 @@ body='''		<nav class="nav" id="site-nav" data-logo></nav>
 				</div>
 				<div class="ex-info">
 					<p class="hint muted" id="last"></p>
+					<p class="ex-about" id="ex-about" hidden></p>
 					<a class="button video" id="video" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M10 8.5v7l6-3.5z" fill="currentColor"/></svg><span>Watch demo</span></a>
 				</div>
 
@@ -299,6 +301,7 @@ body='''		<nav class="nav" id="site-nav" data-logo></nav>
 							<label><input type="radio" name="new-measure" value="time"><span>Time held</span></label>
 						</div>
 					</fieldset>
+					<div><label for="new-about">Description <span class="muted">(optional)</span></label><textarea id="new-about" rows="3" maxlength="600" placeholder="How to do it, what to watch for…"></textarea></div>
 					<div><label for="new-video">Demo video <span class="muted">(optional)</span></label><input id="new-video" type="url" inputmode="url" autocomplete="off" placeholder="https://youtube.com/shorts/…"></div>
 					<p class="muted" id="new-status" role="status"></p>
 					<div class="row"><button class="main" id="new-go">Add</button></div>
@@ -322,7 +325,7 @@ body='''		<nav class="nav" id="site-nav" data-logo></nav>
 					<p>For a harder version of an exercise, like decline push-ups, add it as its own exercise. That way each one gets its own chart, and progress on one doesn't hide the other.</p>
 
 					<h3>Demo videos</h3>
-					<p>Any exercise can have a link to a video showing how it's done, like a YouTube Short. Add it when you make the exercise, or in <b>Settings → Exercises → Edit</b>. A <b>Watch demo</b> button then shows when you pick it, and opens the video in the YouTube app or a new tab.</p>
+					<p>Any exercise can have a link to a video showing how it's done, like a YouTube Short. Add it when you make the exercise, or in <b>Settings → Exercises → Edit</b>, along with a short description of how to do it, which shows under the exercise when you pick it. A <b>Watch demo</b> button then shows when you pick it, and opens the video in the YouTube app or a new tab.</p>
 
 					<h3>History and Progress</h3>
 					<p><b>History</b> lists past workouts, newest first. Tap Edit to change or delete one.</p>
