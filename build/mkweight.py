@@ -1,4 +1,4 @@
-import sys,re;sys.path.insert(0,'/home/claude/build')
+import sys,re;sys.path.insert(0,'build')
 from mkhead import make
 src=open('build/mkwork.py').read()
 base=re.search(r"css='''(.*?)'''",src,re.S).group(1)

@@ -1,4 +1,4 @@
-import sys;sys.path.insert(0,'/home/claude/build')
+import sys;sys.path.insert(0,'build')
 from mkhead import make
 css='''			.fields { margin: 1.2rem 0; }
 			.fields > * + * { margin-top: 1rem; }

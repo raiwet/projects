@@ -1,4 +1,4 @@
-import sys;sys.path.insert(0,'/home/claude/build')
+import sys;sys.path.insert(0,'build')
 from mkhead import make
 css='''			#text { min-height: 15rem; }
 			.counts { margin: 0.6rem 0 0; }

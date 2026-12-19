@@ -1,4 +1,4 @@
-import sys;sys.path.insert(0,'/home/claude/build')
+import sys;sys.path.insert(0,'build')
 from mkhead import make
 css='''			.tool .logo { margin-bottom: 1rem; }
 			.tool h1 { margin-bottom: 1.2rem; }
