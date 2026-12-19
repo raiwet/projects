@@ -105,6 +105,8 @@ css='''			.tool .logo { margin-bottom: 1rem; }
 
 			/* Messages (toasts): pop up at the bottom for a few seconds */
 			.toast { position: fixed; left: 50%; bottom: calc(1.2rem + env(safe-area-inset-bottom)); z-index: 20; display: flex; align-items: center; gap: 0.9rem; max-width: calc(100% - 2rem); box-sizing: border-box; padding: 0.7rem 1.2rem; border-radius: 18px; background: var(--brand); color: var(--brand-ink); box-shadow: 0 8px 28px rgb(0 0 0 / 0.25); font-weight: 600; opacity: 0; pointer-events: none; transform: translate(-50%, 1rem); transition: opacity 0.2s, transform 0.2s; }
+			.toast[popover] { inset: auto; left: 50%; right: auto; top: auto; bottom: calc(1.2rem + env(safe-area-inset-bottom)); margin: 0; border: 0; overflow: visible; }
+			.toast[popover]:not(:popover-open) { display: none; }
 			.toast.show { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
 			.tool .toast button { flex: none; min-height: 32px; padding: 0.1rem 0.9rem; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--brand-ink) 22%, transparent); color: inherit; font-weight: 700; }
 			@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
@@ -144,6 +146,8 @@ work_only='''
 			.button.video svg { fill: currentColor; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
 			.ex-name { display: flex; flex-direction: column; min-width: 0; }
 			.ex-bits { font-size: 0.9rem; }
+			#new-status.error { color: var(--brand); font-weight: 600; }
+			#new-form .bad { border-color: var(--brand); border-width: 3px; }
 			.ex-group h4 { margin: 1rem 0 0.3rem; font-size: 0.95rem; color: var(--text-muted); }
 			.ex-group:first-child h4 { margin-top: 0.6rem; }
 			.item-buttons { display: flex; gap: 0.4rem; flex: none; }
@@ -241,7 +245,7 @@ body='''		<nav class="nav" id="site-nav" data-logo></nav>
 			</section>
 
 			<div class="foot">
-				<div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-text"></span><button type="button" id="toast-undo" hidden>Undo</button></div>
+				<div class="toast" id="toast" role="status" aria-live="polite" popover="manual"><span id="toast-text"></span><button type="button" id="toast-undo" hidden>Undo</button></div>
 				<div class="nudge" id="nudge" role="note" hidden>
 					<p>Connect a Google Sheet, so everything is saved there and on your other devices.</p>
 					<p><button type="button" class="link" id="nudge-settings">Open Settings</button> · <button type="button" class="link" data-open-guide>How to set it up</button></p>
@@ -290,7 +294,7 @@ body='''		<nav class="nav" id="site-nav" data-logo></nav>
 			<!-- ── New exercise ────────────────────── -->
 			<dialog id="new-exercise" aria-labelledby="new-title">
 				<div class="dialog-head"><h2 id="new-title">New exercise</h2><button type="button" data-close>Cancel</button></div>
-				<form class="dialog-body" id="new-form">
+				<form class="dialog-body" id="new-form" novalidate>
 					<div><label for="new-name">Name</label><input id="new-name" type="text" autocomplete="off" maxlength="40"></div>
 					<fieldset>
 						<legend>Type</legend>
@@ -309,7 +313,7 @@ body='''		<nav class="nav" id="site-nav" data-logo></nav>
 						</div>
 					</fieldset>
 					<div><label for="new-about">Description <span class="muted">(optional)</span></label><textarea id="new-about" rows="3" maxlength="600" placeholder="How to do it, what to watch for…"></textarea></div>
-					<div><label for="new-video">Demo video <span class="muted">(optional)</span></label><input id="new-video" type="url" inputmode="url" autocomplete="off" placeholder="https://youtube.com/shorts/…"></div>
+					<div><label for="new-video">Demo video <span class="muted">(optional)</span></label><input id="new-video" type="text" inputmode="url" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="https://youtube.com/shorts/…"></div>
 					<p class="muted" id="new-status" role="status"></p>
 					<div class="row"><button class="main" id="new-go">Add</button></div>
 				</form>

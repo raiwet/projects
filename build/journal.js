@@ -349,7 +349,8 @@ const J = (function () {
 
 	let editing = null, emoji = '', rating = 0, touched = false, emojiError = '';
 	const onDate = d => J.newest(D.entries).find(e => e.date === d);
-	// Messages pop up at the bottom for a few seconds, longer if there's more to read; a deletion offers Undo
+	// Messages pop up at the bottom for a few seconds, longer if there's more to read; a deletion offers Undo.
+	// As a popover, a toast shows above any open pop-up, like Settings.
 	let toastTimer;
 	function say(text, undo) {
 		if (!text) return;  // nothing to say: let any message finish on its own
@@ -357,9 +358,11 @@ const J = (function () {
 		clearTimeout(toastTimer);
 		$('toast-text').textContent = text;
 		$('toast-undo').hidden = !undo;
-		$('toast-undo').onclick = () => { t.classList.remove('show'); undo(); };
-		t.classList.add('show');
-		toastTimer = setTimeout(() => t.classList.remove('show'), Math.min(8000, (undo ? 6000 : 3000) + text.length * 30));
+		$('toast-undo').onclick = () => { hide(); undo(); };
+		if (t.showPopover) { try { if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); } catch (e) {} }
+		requestAnimationFrame(() => t.classList.add('show'));
+		const hide = () => { t.classList.remove('show'); setTimeout(() => { if (!t.classList.contains('show') && t.hidePopover) try { t.hidePopover(); } catch (e) {} }, 250); };
+		toastTimer = setTimeout(hide, Math.min(8000, (undo ? 6000 : 3000) + text.length * 30));
 	}
 	let lat = '', lng = '';  // set when you tap the pin, cleared if you type a different place
 	const form = () => ({ title: $('title').value, text: $('text').value, emoji, rating, location: $('location').value, lat, lng });

@@ -115,6 +115,8 @@
 
 			/* Messages (toasts): pop up at the bottom for a few seconds */
 			.toast { position: fixed; left: 50%; bottom: calc(1.2rem + env(safe-area-inset-bottom)); z-index: 20; display: flex; align-items: center; gap: 0.9rem; max-width: calc(100% - 2rem); box-sizing: border-box; padding: 0.7rem 1.2rem; border-radius: 18px; background: var(--brand); color: var(--brand-ink); box-shadow: 0 8px 28px rgb(0 0 0 / 0.25); font-weight: 600; opacity: 0; pointer-events: none; transform: translate(-50%, 1rem); transition: opacity 0.2s, transform 0.2s; }
+			.toast[popover] { inset: auto; left: 50%; right: auto; top: auto; bottom: calc(1.2rem + env(safe-area-inset-bottom)); margin: 0; border: 0; overflow: visible; }
+			.toast[popover]:not(:popover-open) { display: none; }
 			.toast.show { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
 			.tool .toast button { flex: none; min-height: 32px; padding: 0.1rem 0.9rem; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--brand-ink) 22%, transparent); color: inherit; font-weight: 700; }
 			@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
@@ -257,7 +259,7 @@
 			</section>
 
 			<div class="foot">
-				<div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-text"></span><button type="button" id="toast-undo" hidden>Undo</button></div>
+				<div class="toast" id="toast" role="status" aria-live="polite" popover="manual"><span id="toast-text"></span><button type="button" id="toast-undo" hidden>Undo</button></div>
 				<div class="nudge" id="nudge" role="note" hidden>
 					<p>Connect a Google Sheet, so everything is saved there and on your other devices.</p>
 					<p><button type="button" class="link" id="nudge-settings">Open Settings</button> · <button type="button" class="link" data-open-guide>How to set it up</button></p>
@@ -868,7 +870,8 @@ const B = (function () {
 	const step = () => unit() === 'lb' ? 0.2 : 0.1;
 	const latest = except => B.series(D.entries).filter(e => e.id !== except).pop();
 	const onDate = d => Object.values(D.entries).find(e => e.date === d);
-	// Messages pop up at the bottom for a few seconds, longer if there's more to read; a deletion offers Undo
+	// Messages pop up at the bottom for a few seconds, longer if there's more to read; a deletion offers Undo.
+	// As a popover, a toast shows above any open pop-up, like Settings.
 	let toastTimer;
 	function say(text, undo) {
 		if (!text) return;  // nothing to say: let any message finish on its own
@@ -876,9 +879,11 @@ const B = (function () {
 		clearTimeout(toastTimer);
 		$('toast-text').textContent = text;
 		$('toast-undo').hidden = !undo;
-		$('toast-undo').onclick = () => { t.classList.remove('show'); undo(); };
-		t.classList.add('show');
-		toastTimer = setTimeout(() => t.classList.remove('show'), Math.min(8000, (undo ? 6000 : 3000) + text.length * 30));
+		$('toast-undo').onclick = () => { hide(); undo(); };
+		if (t.showPopover) { try { if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); } catch (e) {} }
+		requestAnimationFrame(() => t.classList.add('show'));
+		const hide = () => { t.classList.remove('show'); setTimeout(() => { if (!t.classList.contains('show') && t.hidePopover) try { t.hidePopover(); } catch (e) {} }, 250); };
+		toastTimer = setTimeout(hide, Math.min(8000, (undo ? 6000 : 3000) + text.length * 30));
 	}
 
 	function loadDate() {

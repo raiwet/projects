@@ -500,7 +500,8 @@ const W = (function () {
 		renderForm();
 	});
 
-	// Messages pop up at the bottom for a few seconds, longer if there's more to read; a deletion offers Undo
+	// Messages pop up at the bottom for a few seconds, longer if there's more to read; a deletion offers Undo.
+	// As a popover, a toast shows above any open pop-up, like Settings.
 	let toastTimer;
 	function say(text, undo) {
 		if (!text) return;  // nothing to say: let any message finish on its own
@@ -508,9 +509,11 @@ const W = (function () {
 		clearTimeout(toastTimer);
 		$('toast-text').textContent = text;
 		$('toast-undo').hidden = !undo;
-		$('toast-undo').onclick = () => { t.classList.remove('show'); undo(); };
-		t.classList.add('show');
-		toastTimer = setTimeout(() => t.classList.remove('show'), Math.min(8000, (undo ? 6000 : 3000) + text.length * 30));
+		$('toast-undo').onclick = () => { hide(); undo(); };
+		if (t.showPopover) { try { if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); } catch (e) {} }
+		requestAnimationFrame(() => t.classList.add('show'));
+		const hide = () => { t.classList.remove('show'); setTimeout(() => { if (!t.classList.contains('show') && t.hidePopover) try { t.hidePopover(); } catch (e) {} }, 250); };
+		toastTimer = setTimeout(hide, Math.min(8000, (undo ? 6000 : 3000) + text.length * 30));
 	}
 	// Two workouts are the same if nothing you can change differs
 	const same = (a, b) => JSON.stringify([a.date, a.exercise, a.notes, a.sets]) === JSON.stringify([b.date, b.exercise, b.notes, b.sets]);
@@ -798,8 +801,10 @@ const W = (function () {
 		}))));
 	}
 
-	// One pop-up for adding an exercise and for editing one. Editing keeps its name and type,
-	// since past workouts are filed under them.
+	// One pop-up for adding an exercise and for editing one. Editing can rename it (past workouts
+	// follow the new name), but not change its type, since its workouts are logged that way.
+	// It remembers the exercise by name, not the copy in the list: coming back from the YouTube app
+	// syncs, and the sync brings a fresh copy of the list.
 	let addFromPicker = false, changing = null;
 	function showMeasure() {
 		const type = document.querySelector('[name=new-type]:checked').value;
@@ -807,43 +812,77 @@ const W = (function () {
 	}
 	function openNew(fromSettings, ex) {
 		addFromPicker = !fromSettings;
-		changing = ex || null;
+		changing = ex ? ex.name : null;
 		const used = ex && Object.values(D.entries).some(x => x.exercise === ex.name);
 		$('new-title').textContent = ex ? 'Edit exercise' : 'New exercise';
 		$('new-go').textContent = ex ? 'Save' : 'Add';
 		$('new-name').value = ex ? ex.name : '';
-		$('new-name').disabled = !!ex;
 		document.querySelectorAll('[name=new-type]').forEach(r => { r.checked = r.value === (ex ? ex.type : 'Weights'); r.disabled = !!ex; });
 		document.querySelectorAll('[name=new-measure]').forEach(r => { r.checked = r.value === (ex && ex.unit === 'time' ? 'time' : 'reps'); r.disabled = !!used; });
 		$('new-video').value = ex ? ex.video || '' : '';
 		$('new-about').value = ex ? ex.about || '' : '';
-		$('new-status').textContent = '';
+		problem$('');
 		showMeasure();
 		$('new-exercise').showModal();
 		if (!ex) $('new-name').focus();
 	}
+	// A problem shows in the pop-up itself, in the scheme colour, beside the box it's about
+	function problem$(text, box) {
+		$('new-status').textContent = text;
+		$('new-status').classList.toggle('error', !!text);
+		document.querySelectorAll('#new-form .bad').forEach(b => b.classList.remove('bad'));
+		if (box) { box.classList.add('bad'); box.focus(); }
+		return false;
+	}
+	// Accepts a link with or without https://, like youtube.com/shorts/…
+	function link(text) {
+		if (!text) return '';
+		const full = /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : 'https://' + text;
+		try {
+			const u = new URL(full);
+			return /^https?:$/.test(u.protocol) && /\.[a-z]{2,}$/i.test(u.hostname) && !/\s/.test(text) ? u.href : null;
+		} catch (e) { return null; }
+	}
 	document.querySelectorAll('[name=new-type]').forEach(r => r.addEventListener('change', showMeasure));
 	$('add-exercise').addEventListener('click', () => openNew(true));
+	$('new-video').addEventListener('input', () => { if ($('new-video').classList.contains('bad')) problem$(''); });
 	$('new-form').addEventListener('submit', e => {
 		e.preventDefault();
 		const name = $('new-name').value.trim().replace(/\s+/g, ' '), type = document.querySelector('[name=new-type]:checked').value;
-		const measure = document.querySelector('[name=new-measure]:checked').value, video = $('new-video').value.trim(), about = $('new-about').value.trim();
-		if (video && !/^https?:\/\/\S+$/i.test(video)) return void ($('new-status').textContent = 'The video link should start with https://');
+		const measure = document.querySelector('[name=new-measure]:checked').value, about = $('new-about').value.trim();
+		const video = link($('new-video').value.trim());
+		if (!name) return problem$('Give it a name first.', $('new-name'));
+		if (D.exercises.some(x => x.name.toLowerCase() === name.toLowerCase() && x.name !== changing)) return problem$('There\u2019s already an exercise with that name.', $('new-name'));
+		if (video === null) return problem$('That doesn\u2019t look like a web address. Copy the link from YouTube\u2019s Share button, like https://youtube.com/shorts/\u2026', $('new-video'));
+		let said;
 		if (changing) {
-			changing.video = video;
-			changing.about = about;
-			if (changing.type === 'Bodyweight') changing.unit = measure;
+			const ex = D.exercises.find(x => x.name === changing);
+			if (!ex) return problem$('That exercise was removed on another device.');
+			const was = { ...ex };
+			ex.video = video;
+			ex.about = about;
+			if (ex.type === 'Bodyweight') ex.unit = measure;
+			if (name !== ex.name) {
+				// Rename: every workout under the old name moves to the new one
+				for (const w of Object.values(D.entries)) if (w.exercise === ex.name) { w.exercise = name; queue({ type: 'save', id: w.id }); }
+				if (form && form.exercise === ex.name) form.exercise = name;
+				ex.name = name;
+			}
+			const same = ['name', 'video', 'about', 'unit'].every(k => (was[k] || '') === (ex[k] || ''));
+			said = same ? '' : name !== was.name ? `Renamed ${was.name} to ${name}.` : `Saved ${name}.`;
+			if (same) { $('new-exercise').close(); return; }
 		} else {
-			if (!name) return void ($('new-status').textContent = 'Give it a name first.');
-			if (D.exercises.some(x => x.name.toLowerCase() === name.toLowerCase())) return void ($('new-status').textContent = 'That one\u2019s already in the list.');
 			D.exercises.push({ name, type, unit: type === 'Cardio' ? 'km' : type === 'Bodyweight' ? measure : '', video, about });
+			said = `Added ${name}.`;
 		}
 		queue({ type: 'exercises' });
 		$('new-exercise').close();
 		renderPicker();
 		renderExerciseList();
-		if (changing && form && form.exercise === changing.name) { if (!editing) start(changing.name); else showVideo(changing); }
+		if (changing && form && form.exercise === name) { if (!editing) { $('exercise').value = name; start(name); } else showVideo(exercise(name)); }
 		else if (!changing && addFromPicker) { editing = null; $('exercise').value = name; start(name); }
+		renderDay();
+		say(said);
 		sync();
 	});
 
