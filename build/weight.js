@@ -566,7 +566,7 @@ const B = (function () {
 		$('history').replaceChildren(...(rows.length ? rows.slice(0, count).map(({ e, prev }) => {
 			const kg = B.toKg(e.weight, e.unit), change = prev ? B.round(shown(kg) - shown(prev.kg), 1) : null;
 			const details = [height() && `BMI ${B.fmt(B.bmi(kg, height()))}`, e.fat !== '' && `${B.fmt(e.fat)}% body fat`, e.waist !== '' && `${B.fmt(e.waist)} ${e.waistUnit} waist`].filter(Boolean).join(' · ');
-			const button = el('button', { type: 'button', textContent: 'Edit' });
+			const button = el('button', { type: 'button', className: 'icon-btn', innerHTML: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>' });
 			button.setAttribute('aria-label', `Edit ${niceDate(e.date)}`);
 			button.addEventListener('click', () => {
 				document.querySelector('[name=view][value=log]').checked = true;
@@ -686,8 +686,20 @@ const B = (function () {
 	(function () {
 		const vv = window.visualViewport;
 		if (vv) {
-			const fit = () => document.documentElement.style.setProperty('--vh', vv.height + 'px');
+			// With the keyboard up, Safari shifts the page; an open pop-up is placed in what's actually
+			// on screen, above the keyboard, so the box you're typing in stays visible
+			const fit = () => {
+				document.documentElement.style.setProperty('--vh', vv.height + 'px');
+				const keyboard = vv.height < innerHeight - 80;
+				document.querySelectorAll('dialog[open]').forEach(d => {
+					if (keyboard) Object.assign(d.style, { top: vv.offsetTop + 8 + 'px', bottom: 'auto', margin: '0 auto', maxHeight: vv.height - 16 + 'px' });
+					else Object.assign(d.style, { top: '', bottom: '', margin: '', maxHeight: '' });
+					const f = d.querySelector(':focus');
+					if (keyboard && f && f.matches('input, textarea, select')) { d.scrollTop = 0; f.scrollIntoView({ block: 'nearest' }); }
+				});
+			};
 			vv.addEventListener('resize', fit);
+			vv.addEventListener('scroll', fit);
 			fit();
 		}
 		document.querySelectorAll('dialog').forEach(d => {

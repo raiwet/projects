@@ -503,7 +503,7 @@ const S = (function () {
 	}
 	function entryCard(e) {
 		const c = R.cat(e.cat), k = R.kind(e.kind);
-		const b = el('button', { type: 'button', textContent: 'Edit' });
+		const b = el('button', { type: 'button', className: 'icon-btn', innerHTML: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>' });
 		b.setAttribute('aria-label', `Edit ${e.title}`);
 		b.addEventListener('click', () => edit(e.id));
 		const proof = e.verif ? el('p', { className: 'small' }, el('span', { className: 'muted', textContent: 'Proof: ' }), isLink(e.verif) ? el('a', { href: e.verif.trim(), target: '_blank', rel: 'noopener', textContent: e.verif.trim().replace(/^https?:\/\//, '').slice(0, 60) }) : e.verif) : (c.verifiable ? el('p', { className: 'small muted', textContent: 'No proof noted yet.' }) : null);
@@ -745,9 +745,21 @@ const S = (function () {
 	(function () {
 		const vv = window.visualViewport;
 		if (vv) {
-			const fitVh = () => document.documentElement.style.setProperty('--vh', vv.height + 'px');
-			vv.addEventListener('resize', fitVh);
-			fitVh();
+			// With the keyboard up, Safari shifts the page; an open pop-up is placed in what's actually
+			// on screen, above the keyboard, so the box you're typing in stays visible
+			const fit = () => {
+				document.documentElement.style.setProperty('--vh', vv.height + 'px');
+				const keyboard = vv.height < innerHeight - 80;
+				document.querySelectorAll('dialog[open]').forEach(d => {
+					if (keyboard) Object.assign(d.style, { top: vv.offsetTop + 8 + 'px', bottom: 'auto', margin: '0 auto', maxHeight: vv.height - 16 + 'px' });
+					else Object.assign(d.style, { top: '', bottom: '', margin: '', maxHeight: '' });
+					const f = d.querySelector(':focus');
+					if (keyboard && f && f.matches('input, textarea, select')) { d.scrollTop = 0; f.scrollIntoView({ block: 'nearest' }); }
+				});
+			};
+			vv.addEventListener('resize', fit);
+			vv.addEventListener('scroll', fit);
+			fit();
 		}
 		document.querySelectorAll('dialog').forEach(d => {
 			d.addEventListener('scroll', () => { if (d.scrollTop) d.scrollTop = 0; });

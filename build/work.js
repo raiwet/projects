@@ -583,7 +583,7 @@ const W = (function () {
 		return el('div', { className: 'day' },
 			el('p', { className: 'day-name', textContent: heading || niceDate(date) }),
 			...entries.map(e => {
-				const button = el('button', { type: 'button', textContent: 'Edit' });
+				const button = el('button', { type: 'button', className: 'icon-btn', innerHTML: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>' });
 				button.setAttribute('aria-label', `Edit ${e.exercise}`);
 				button.addEventListener('click', () => edit(e.id));
 				return el('div', { className: 'entry' },
@@ -687,8 +687,20 @@ const W = (function () {
 	(function () {
 		const vv = window.visualViewport;
 		if (vv) {
-			const fit = () => document.documentElement.style.setProperty('--vh', vv.height + 'px');
+			// With the keyboard up, Safari shifts the page; an open pop-up is placed in what's actually
+			// on screen, above the keyboard, so the box you're typing in stays visible
+			const fit = () => {
+				document.documentElement.style.setProperty('--vh', vv.height + 'px');
+				const keyboard = vv.height < innerHeight - 80;
+				document.querySelectorAll('dialog[open]').forEach(d => {
+					if (keyboard) Object.assign(d.style, { top: vv.offsetTop + 8 + 'px', bottom: 'auto', margin: '0 auto', maxHeight: vv.height - 16 + 'px' });
+					else Object.assign(d.style, { top: '', bottom: '', margin: '', maxHeight: '' });
+					const f = d.querySelector(':focus');
+					if (keyboard && f && f.matches('input, textarea, select')) { d.scrollTop = 0; f.scrollIntoView({ block: 'nearest' }); }
+				});
+			};
 			vv.addEventListener('resize', fit);
+			vv.addEventListener('scroll', fit);
 			fit();
 		}
 		document.querySelectorAll('dialog').forEach(d => {
@@ -783,18 +795,27 @@ const W = (function () {
 		$('exercise-list').replaceChildren(...W.BY_NAME.filter(([type]) => D.exercises.some(e => e.type === type)).map(([type, label]) => el('div', { className: 'ex-group' },
 			el('h4', { textContent: label }),
 			...D.exercises.filter(e => e.type === type).sort(byName).map(e => {
-			const edit = el('button', { type: 'button', textContent: 'Edit' });
+			const edit = el('button', { type: 'button', className: 'icon-btn', innerHTML: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>' });
 			edit.setAttribute('aria-label', `Edit ${e.name}`);
 			edit.addEventListener('click', () => openNew(true, e));
-			const remove = el('button', { type: 'button', textContent: 'Remove' });
+			const remove = el('button', { type: 'button', className: 'icon-btn', innerHTML: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5.5M14 11v5.5"/></svg>' });
 			remove.setAttribute('aria-label', `Remove ${e.name}`);
 			remove.addEventListener('click', () => {
-				if (!confirm(`Remove ${e.name} from the list? Its history stays.`)) return;
-				D.exercises = D.exercises.filter(x => x !== e);
+				const gone = D.exercises.find(x => x.name === e.name);  // by name: a sync may have brought a fresh copy
+				if (!gone) return;
+				D.exercises = D.exercises.filter(x => x !== gone);
 				queue({ type: 'exercises' });
 				renderExerciseList();
 				renderPicker();
 				sync();
+				say(`Removed ${gone.name}. Its history stays.`, () => {
+					if (!D.exercises.some(x => x.name === gone.name)) D.exercises.push(gone);
+					queue({ type: 'exercises' });
+					renderExerciseList();
+					renderPicker();
+					sync();
+					say(`${gone.name} is back.`);
+				});
 			});
 			const bits = [type === 'Bodyweight' ? (e.unit === 'time' ? 'time held' : 'reps') : '', e.about ? 'description' : '', e.video ? 'video' : ''].filter(Boolean).join(' · ');
 			return el('div', { className: 'list-item' }, el('span', { className: 'ex-name' }, e.name, ...(bits ? [el('span', { className: 'muted ex-bits', textContent: bits })] : [])), el('span', { className: 'item-buttons' }, edit, remove));

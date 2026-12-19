@@ -110,6 +110,9 @@ css='''			.tool .logo { margin-bottom: 1rem; }
 			.toast.show { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
 			.tool .toast button { flex: none; min-height: 32px; padding: 0.1rem 0.9rem; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--brand-ink) 22%, transparent); color: inherit; font-weight: 700; }
 			@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+			/* Edit (pencil) and remove (bin) buttons: round, just the icon; the label is read out */
+			.tool button.icon-btn, .tool .list-item button.icon-btn { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 40px; min-height: 40px; padding: 0; }
+			.icon-btn svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 			/* Pop-ups */
 			dialog { box-sizing: border-box; width: min(36rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); padding: 0; border: 0; border-radius: 20px; background: var(--bg); color: var(--text); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
 			dialog:focus { outline: none; }
