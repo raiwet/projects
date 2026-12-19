@@ -41,6 +41,10 @@
 			/* The way back, matching All playlists on a playlist */
 			.now a.back { display: inline-flex; align-items: center; gap: 0.4rem; margin-bottom: 1.5rem; padding: 0.35rem 0.95rem; border: 2px solid var(--pill-bg); border-radius: 20px; background: var(--pill-bg); color: color-mix(in srgb, var(--brand) 85%, #000000); font-size: 0.9rem; line-height: 1.4; white-space: nowrap; text-decoration: none; transition: all 0.3s; }
 			.now a.back:hover { border-color: var(--brand); background: var(--brand); color: var(--brand-ink); }
+			@media screen and (prefers-color-scheme: dark) {  /* the lighter logo colour, brightened, like All playlists */
+				.now a.back { color: color-mix(in srgb, var(--logo-2) 65%, #ffffff); }
+				.now a.back:hover { border-color: var(--logo-1); background: var(--logo-1); color: #ffffff; }
+			}
 		</style>
 	</head>
 	<body class="current-page">

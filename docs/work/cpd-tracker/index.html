@@ -320,7 +320,7 @@
 
 			<div class="foot">
 				<div class="nudge" id="nudge" role="note" hidden>
-					<p>Connect a Google Sheet, so everything is saved there and on your other devices.</p>
+					<p>Turn on sync, so everything is on your other devices too.</p>
 					<p><button type="button" class="link" id="nudge-settings">Open Settings</button> · <button type="button" class="link" data-open-guide>How to set it up</button></p>
 					<button type="button" class="nudge-close" id="nudge-close" aria-label="Hide this">×</button>
 				</div>
@@ -345,9 +345,9 @@
 				<div class="dialog-head"><h2 id="settings-title">Settings</h2><button type="button" data-close>Done</button></div>
 				<div class="dialog-body">
 					<section class="part">
-					<h3 style="margin-top: 0">Google Sheet</h3>
+					<h3 style="margin-top: 0">Sync</h3>
 					<p class="sheet-state" id="sheet-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="sheet-state-text"></span></p>
-					<p class="muted">Your CPD Tracker's own Sheet. The <button type="button" class="link" data-open-guide>Guide</button> shows how to set it up.</p>
+					<p class="muted">Keeps your log on all your devices. The <button type="button" class="link" data-open-guide>Guide</button> shows how to set it up.</p>
 					<div><label for="url">Script address</label><input id="url" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
 					<div><label for="key">Key</label><input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
 					<div class="row"><button type="button" class="main" id="connect">Save</button><button type="button" id="edit-sheet">Edit</button></div>
@@ -991,14 +991,14 @@ const S = (function () {
 	function showSync() {
 		const waiting = D.queue.length, changes = waiting === 1 ? '1 change' : `${waiting} changes`;
 		let text;
-		if (!connected()) text = 'Saved on this device only. Connect a Google Sheet in Settings.';
+		if (!connected()) text = 'Saved on this device only. Turn on sync in Settings.';
 		else if (syncing) text = 'Syncing…';
-		else if (problem === 'key') text = 'Your Sheet says the key is wrong. Check it in Settings.';
-		else if (problem === 'not data') text = 'Your Sheet\u2019s address sent back a web page, not data. Check that it ends in /exec and the script is deployed with access for Anyone.';
-		else if (problem === 'unreachable') text = 'Couldn\u2019t reach your Sheet. Check the address in Settings, and that the script is deployed with access for Anyone.';
+		else if (problem === 'key') text = 'Not syncing: the key is wrong. Check it in Settings.';
+		else if (problem === 'not data') text = 'Not syncing: the address sent back a web page, not data. Check that it ends in /exec and the script is deployed with access for Anyone.';
+		else if (problem === 'unreachable') text = 'Couldn\u2019t sync. Check the address in Settings, and that the script is deployed with access for Anyone.';
 		else if (problem === 'offline') text = waiting ? `Offline. ${changes} will sync when you're back online.` : 'Offline. Showing what\u2019s on this device.';
 		else if (problem) text = `Couldn't sync: ${problem}.`;
-		else text = waiting ? `${changes} waiting to sync.` : 'Synced with your Sheet.';
+		else text = waiting ? `${changes} waiting to sync.` : 'Synced.';
 		$('sync').textContent = text;
 		showNudge();
 	}
@@ -1488,8 +1488,8 @@ const S = (function () {
 		$('edit-sheet').textContent = editingSheet ? 'Cancel' : 'Edit';
 		$('disconnect').hidden = !(on && editingSheet);
 		$('sheet-state').className = 'sheet-state' + (on ? ' on' : '') + (on && problem && problem !== 'offline' ? ' trouble' : '');
-		$('sheet-state-text').textContent = !on ? 'Not connected' : problem === 'key' ? 'Key not accepted' : problem && problem !== 'offline' ? 'Connected, but not syncing' : problem === 'offline' ? 'Connected, offline for now' : 'Connected to your Sheet';
-		$('connect-status').textContent = message !== undefined ? message : on ? $('sync').textContent : 'Paste in the address and key from setting up your Sheet, then tap Save. The Guide shows how.';
+		$('sheet-state-text').textContent = !on ? 'Not connected' : problem === 'key' ? 'Key not accepted' : problem && problem !== 'offline' ? 'Connected, but not syncing' : problem === 'offline' ? 'Connected, offline for now' : 'Sync is on';
+		$('connect-status').textContent = message !== undefined ? message : on ? $('sync').textContent : 'Paste in the address and key from setting up sync, then tap Save. The Guide shows how.';
 	}
 	function fillConnection() {
 		$('url').value = C.url;
@@ -1518,14 +1518,14 @@ const S = (function () {
 		editingSheet = false;
 		showConnection('Connecting…');
 		await sync();
-		showConnection(problem ? $('sync').textContent : 'Connected. Your CPD log is syncing with your Sheet.');
+		showConnection(problem ? $('sync').textContent : 'Connected. Your CPD log is syncing.');
 	});
 	$('disconnect').addEventListener('click', () => {
 		C = { url: '', key: '' };
 		keepSheet();
 		problem = '';
 		fillConnection();
-		showConnection('Disconnected on this device. Your log stays here and in your Sheet.');
+		showConnection('Sync is off on this device. Your log stays here, and in what was already synced.');
 		showSync();
 	});
 	$('copy-script').addEventListener('click', async () => {
@@ -1654,7 +1654,7 @@ const S = (function () {
 		const n = pending.entries.length;
 		pending = null;
 		keep();
-		showImport(`Imported ${n === 1 ? '1 activity' : n + ' activities'}${claimYears.length ? `, and your claims for ${claimYears.join(', ')}` : ''}.`, (connected() ? 'They\u2019re going to your Sheet now. ' : '') + 'Check each year under Years, and set the date you joined APEGS in Settings if you haven\u2019t.');
+		showImport(`Imported ${n === 1 ? '1 activity' : n + ' activities'}${claimYears.length ? `, and your claims for ${claimYears.join(', ')}` : ''}.`, (connected() ? 'They\u2019re syncing now. ' : '') + 'Check each year under Years, and set the date you joined APEGS in Settings if you haven\u2019t.');
 		renderAll();
 		sync();
 	});
