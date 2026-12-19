@@ -1,0 +1,741 @@
+		<script>
+// ═════════════════════════════════════════════
+// Workouts as data: Sheet rows, summaries and progress. Nothing here touches the page.
+// ═════════════════════════════════════════════
+const W = (function () {
+	const KG_PER_LB = 0.45359237, KM = { km: 1, mi: 1.609344, m: 0.001 };
+	const SETS = 'Sets', EXERCISES = 'Exercises';
+
+	// The Sheet's columns, with their number formats ('@' is plain text)
+	const SET_COLUMNS = [
+		['Entry ID', '@'], ['Date', 'yyyy-mm-dd'], ['Exercise', '@'], ['Type', '@'], ['Set', '0'],
+		['Weight', 'General'], ['Unit', '@'], ['Weight (kg)', 'General'], ['Reps', '0'],
+		['Time (min)', 'General'], ['Distance', 'General'], ['Distance unit', '@'], ['Intensity', 'General'],
+		['Notes', '@'], ['Logged', '@'],
+	];
+	const EXERCISE_COLUMNS = [['Name', '@'], ['Type', '@'], ['Unit', '@']];
+
+	const STARTERS = ['Bench press', 'Bent-over rows', 'Bicep curls', 'Chest fly', 'Deadlifts', 'Goblet squats', 'Lateral raise',
+		'Overhead extensions', 'Overhead press', 'Pullovers', 'Side raise', 'Split squats', 'Wrist curl']
+		.map(name => ({ name, type: 'Weights', unit: '' }))
+		.concat([['Indoor cycling', 'km'], ['Jogging', 'km'], ['Swimming', 'm'], ['Walking', 'km']].map(([name, unit]) => ({ name, type: 'Cardio', unit })));
+
+	const num = v => {
+		const s = String(v === null || v === undefined ? '' : v).trim().replace(',', '.');
+		if (s === '') return '';
+		const n = Number(s);
+		return Number.isFinite(n) ? n : '';
+	};
+	const round = (n, places = 2) => Math.round(n * 10 ** places) / 10 ** places;
+	const fmt = n => n === '' ? '' : String(round(n, 2));
+	const kg = (weight, unit) => unit === 'lb' ? weight * KG_PER_LB : weight;
+	const inUnit = (weightKg, unit) => unit === 'lb' ? weightKg / KG_PER_LB : weightKg;
+
+	// ── To and from the Sheet ────────────────────
+
+	function rows(entry) {
+		return entry.sets.map((s, i) => {
+			const w = entry.type === 'Weights' ? s.weight : '', d = entry.type === 'Cardio' ? s.distance : '';
+			return [entry.id, entry.date, entry.exercise, entry.type, i + 1,
+				w, w === '' ? '' : s.unit, w === '' ? '' : round(kg(w, s.unit)), entry.type === 'Weights' ? s.reps : '',
+				entry.type === 'Cardio' ? s.duration : '', d, d === '' ? '' : s.distUnit, entry.type === 'Cardio' ? s.intensity : '',
+				i === 0 ? entry.notes : '', entry.logged];
+		});
+	}
+
+	function fromTable(table) {
+		const entries = {};
+		if (!table || !table.rows) return entries;
+		const at = {};
+		table.headers.forEach((name, i) => { at[name] = i; });
+		const get = (row, name) => at[name] === undefined ? '' : row[at[name]];
+		for (const row of table.rows) {
+			const id = String(get(row, 'Entry ID')).trim();
+			if (!id) continue;
+			const e = entries[id] || (entries[id] = {
+				id, date: String(get(row, 'Date')).slice(0, 10), exercise: String(get(row, 'Exercise')),
+				type: get(row, 'Type') === 'Cardio' ? 'Cardio' : 'Weights', notes: '', logged: String(get(row, 'Logged')), sets: [],
+			});
+			if (!e.notes && get(row, 'Notes') !== '') e.notes = String(get(row, 'Notes'));
+			const unit = get(row, 'Unit') === 'lb' ? 'lb' : 'kg', distUnit = String(get(row, 'Distance unit'));
+			e.sets.push({
+				n: num(get(row, 'Set')) || e.sets.length + 1,
+				weight: num(get(row, 'Weight')), unit, reps: num(get(row, 'Reps')),
+				duration: num(get(row, 'Time (min)')), intensity: num(get(row, 'Intensity')),
+				distance: num(get(row, 'Distance')), distUnit: KM[distUnit] ? distUnit : 'km',
+			});
+		}
+		for (const e of Object.values(entries)) {
+			e.sets.sort((a, b) => a.n - b.n);
+			e.sets.forEach(s => { delete s.n; });
+		}
+		return entries;
+	}
+
+	function exercisesFrom(table) {
+		if (!table || !table.rows) return [];
+		const i = name => table.headers.indexOf(name), seen = new Set(), list = [];
+		for (const row of table.rows) {
+			const name = String(row[i('Name')] === undefined ? '' : row[i('Name')]).trim();
+			if (!name || seen.has(name.toLowerCase())) continue;
+			seen.add(name.toLowerCase());
+			list.push({ name, type: row[i('Type')] === 'Cardio' ? 'Cardio' : 'Weights', unit: String(row[i('Unit')] || '') });
+		}
+		return list;
+	}
+
+	// ── Reading entries ──────────────────────────
+
+	const newestFirst = (a, b) => b.date.localeCompare(a.date) || String(b.logged).localeCompare(String(a.logged));
+	const sorted = entries => Object.values(entries).sort(newestFirst);
+	const latest = (entries, exercise, except) => sorted(entries).find(e => e.exercise === exercise && e.id !== except);
+
+	function summary(e) {
+		if (e.type === 'Cardio') {
+			const s = e.sets[0] || {};
+			return [s.duration !== '' && `${fmt(s.duration)} min`, s.distance !== '' && `${fmt(s.distance)} ${s.distUnit}`,
+				s.intensity !== '' && `intensity ${fmt(s.intensity)}`].filter(Boolean).join(' · ') || 'No details';
+		}
+		// Sets in a row that match are counted together: 3 × 10 at 20 kg
+		const groups = [];
+		for (const s of e.sets) {
+			const label = (s.reps === '' ? '? reps' : fmt(s.reps)) + (s.weight === '' ? '' : ` at ${fmt(s.weight)} ${s.unit}`);
+			const last = groups[groups.length - 1];
+			if (last && last.label === label) last.count++; else groups.push({ label, count: 1 });
+		}
+		return groups.map(g => `${g.count} × ${g.label}`).join(', ');
+	}
+
+	// ── Progress ─────────────────────────────────
+
+	const METRICS = {
+		Weights: [['heaviest', 'Heaviest'], ['total', 'Total lifted'], ['reps', 'Total reps']],
+		Cardio: [['duration', 'Time'], ['distance', 'Distance'], ['intensity', 'Intensity']],
+	};
+
+	// One value per day. unit: kg or lb for weights, km, mi or m for distance.
+	function series(entries, exercise, metric, unit) {
+		const days = {};
+		for (const e of Object.values(entries)) {
+			if (e.exercise !== exercise) continue;
+			const day = days[e.date] || (days[e.date] = []);
+			for (const s of e.sets) {
+				let v = '';
+				if (metric === 'heaviest' && s.weight !== '') v = inUnit(kg(s.weight, s.unit), unit);
+				if (metric === 'total' && s.weight !== '' && s.reps !== '') v = inUnit(kg(s.weight, s.unit), unit) * s.reps;
+				if (metric === 'reps' && s.reps !== '') v = s.reps;
+				if (metric === 'duration' && s.duration !== '') v = s.duration;
+				if (metric === 'distance' && s.distance !== '') v = s.distance * KM[s.distUnit] / KM[unit];
+				if (metric === 'intensity' && s.intensity !== '') v = s.intensity;
+				if (v !== '') day.push(v);
+			}
+		}
+		const sum = v => v.reduce((a, b) => a + b, 0);
+		const combine = metric === 'heaviest' ? v => Math.max(...v) : metric === 'intensity' ? v => sum(v) / v.length : sum;
+		return Object.keys(days).filter(d => days[d].length).sort().map(date => ({ date, value: round(combine(days[date])) }));
+	}
+
+	// A line chart, drawn at the size it will show
+	function chart(points, width, label) {
+		const height = 220, left = 46, right = 12, top = 12, bottom = 28;
+		const time = d => new Date(d + 'T12:00').getTime();
+		const t0 = time(points[0].date), t1 = time(points[points.length - 1].date);
+		let lo = Math.min(...points.map(p => p.value)), hi = Math.max(...points.map(p => p.value));
+		if (lo === hi) { lo -= Math.max(1, lo * 0.1); hi += Math.max(1, hi * 0.1); }
+		const pad = (hi - lo) * 0.08;
+		lo = Math.max(0, lo - pad); hi += pad;
+		const x = d => t1 === t0 ? (left + width - right) / 2 : left + (time(d) - t0) / (t1 - t0) * (width - left - right);
+		const y = v => top + (hi - v) / (hi - lo) * (height - top - bottom);
+		const short = d => new Date(d + 'T12:00').toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
+		const ticks = [hi, (hi + lo) / 2, lo].map(v => `<line class="grid" x1="${left}" x2="${width - right}" y1="${y(v)}" y2="${y(v)}"/><text x="${left - 8}" y="${y(v) + 4}" text-anchor="end">${fmt(round(v, v < 10 ? 1 : 0))}</text>`).join('');
+		const line = points.length > 1 ? `<polyline class="line" points="${points.map(p => `${x(p.date)},${y(p.value)}`).join(' ')}"/>` : '';
+		const dots = points.map(p => `<circle cx="${x(p.date)}" cy="${y(p.value)}" r="${points.length > 40 ? 2.5 : 4}"><title>${short(p.date)}: ${fmt(p.value)} ${label}</title></circle>`).join('');
+		const dates = `<text x="${left}" y="${height - 6}">${short(points[0].date)}</text>` + (points.length > 1 ? `<text x="${width - right}" y="${height - 6}" text-anchor="end">${short(points[points.length - 1].date)}</text>` : '');
+		return `<svg width="${width}" height="${height}" role="img" aria-label="Chart">${ticks}${line}${dots}${dates}</svg>`;
+	}
+
+	return { SETS, EXERCISES, SET_COLUMNS, EXERCISE_COLUMNS, STARTERS, METRICS, num, round, fmt, rows, fromTable, exercisesFrom, sorted, latest, summary, series, chart };
+})();
+		</script>
+
+		<script>
+(function () {
+	const $ = id => document.getElementById(id);
+	const STORE = 'workout-tracker';
+	const today = () => new Date().toLocaleDateString('en-CA');  // 2026-12-17
+	const niceDate = d => new Date(d + 'T12:00').toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric', year: d.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' });
+	const uuid = () => crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+	const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+	// ── What's kept on this device ───────────────
+	// entries: every workout. queue: changes the Sheet hasn't got yet.
+
+	let D;
+	try { D = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
+	D = Object.assign({ entries: {}, exercises: W.STARTERS.slice(), queue: [], lastSync: 0 }, D || {});
+	D.settings = Object.assign({ url: '', key: '', unit: 'kg', stepKg: 2.5, stepLb: 5 }, D.settings || {});
+	// The Sheet address and key are this tracker's own; each tool has its own Sheet
+	const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(D)); } catch (e) { say('This device is out of room, so this wasn\u2019t saved.'); } };
+
+	function queue(op) {
+		// A newer change to the same thing replaces the older one
+		D.queue = D.queue.filter(o => !(!o.id && o.type === op.type) && !(o.id && o.id === op.id));
+		D.queue.push(op);
+		keep();
+	}
+
+	// ── Syncing with the Sheet ───────────────────
+
+	let syncing = false, again = false, problem = '';
+	const connected = () => !!(D.settings.url && D.settings.key);
+
+	// Your unit and weight steps go to the Sheet too, so every device has them
+	const PREFS = 'Workout settings', PREF_NAMES = [['unit', 'Default unit'], ['stepKg', 'Weight step (kg)'], ['stepLb', 'Weight step (lb)']];
+	function prefsFrom(table) {
+		if (!table || !table.rows || !table.rows.length) return null;
+		const got = {};
+		for (const [name, value] of table.rows) {
+			const k = (PREF_NAMES.find(p => p[1] === name) || [])[0];
+			if (k === 'unit' && (value === 'kg' || value === 'lb')) got.unit = value;
+			else if (k && W.num(value) > 0) got[k] = W.num(value);
+		}
+		return Object.keys(got).length ? got : null;
+	}
+
+	function toSheet(op) {
+		const headers = cols => cols.map(c => c[0]), formats = cols => cols.map(c => c[1]);
+		if (op.type === 'save') return D.entries[op.id] && { action: 'save', table: W.SETS, headers: headers(W.SET_COLUMNS), formats: formats(W.SET_COLUMNS), rows: W.rows(D.entries[op.id]) };
+		if (op.type === 'delete') return { action: 'delete', table: W.SETS, id: 'Entry ID', ids: [op.id] };
+		if (op.type === 'prefs') return { action: 'replace', table: PREFS, headers: ['Setting', 'Value'], formats: ['@', '@'], rows: PREF_NAMES.map(([k, name]) => [name, String(D.settings[k])]) };
+		if (op.type === 'exercises') return { action: 'replace', table: W.EXERCISES, headers: headers(W.EXERCISE_COLUMNS), formats: formats(W.EXERCISE_COLUMNS), rows: D.exercises.map(e => [e.name, e.type, e.unit]) };
+	}
+
+	// Tells apart being offline from the Sheet not answering (a wrong address, or not shared with Anyone)
+	const reach = (url, options) => fetch(url, options).catch(() => { throw new Error(navigator.onLine ? 'unreachable' : 'offline'); });
+	async function sync() {
+		if (!connected()) return showSync();
+		if (syncing) { again = true; return; }
+		syncing = true;
+		problem = '';
+		showSync();
+		const sent = D.queue.slice();
+		try {
+			const answer = await reach(D.settings.url, {
+				method: 'POST',  // sent as plain text, which Google's servers accept from any site
+				body: JSON.stringify({ key: D.settings.key, ops: sent.map(toSheet).filter(Boolean), pull: [W.SETS, W.EXERCISES, PREFS] }),
+			}).then(r => r.json());
+			if (!answer.ok) throw new Error(answer.error === 'key' ? 'key' : 'sheet: ' + answer.error);
+			D.queue = D.queue.filter(op => !sent.includes(op));
+			// What the Sheet has, with any changes made while this was happening on top
+			const fresh = W.fromTable(answer.tables[W.SETS]);
+			for (const op of D.queue) {
+				if (op.type === 'save' && D.entries[op.id]) fresh[op.id] = D.entries[op.id];
+				if (op.type === 'delete') delete fresh[op.id];
+			}
+			D.entries = fresh;
+			const list = W.exercisesFrom(answer.tables[W.EXERCISES]);
+			if (list.length && !D.queue.some(op => op.type === 'exercises')) D.exercises = list;
+			else if (!list.length) { queue({ type: 'exercises' }); again = true; }
+			const prefs = prefsFrom(answer.tables[PREFS]);
+			if (prefs && !D.queue.some(op => op.type === 'prefs')) Object.assign(D.settings, prefs);
+			else if (!prefs) { queue({ type: 'prefs' }); again = true; }
+			D.lastSync = Date.now();
+			keep();
+			renderAll();
+		} catch (err) {
+			problem = err instanceof SyntaxError ? 'not data' : err.message || 'something went wrong';  // SyntaxError: a web page came back, not data
+			if (!['key', 'offline', 'unreachable', 'not data'].includes(problem)) console.error(err);
+		} finally {
+			syncing = false;
+			showSync();
+			if (again) { again = false; sync(); }
+		}
+	}
+
+	function showSync() {
+		const waiting = D.queue.length, changes = waiting === 1 ? '1 change' : `${waiting} changes`;
+		let text;
+		if (!connected()) text = 'Saved on this device only. Turn on sync in Settings.';
+		else if (syncing) text = 'Syncing…';
+		else if (problem === 'key') text = 'Not syncing: the key is wrong. Check it in Settings.';
+		else if (problem === 'not data') text = 'Not syncing: the address sent back a web page, not data. Check that it ends in /exec and the script is deployed with access for Anyone.';
+		else if (problem === 'unreachable') text = 'Couldn\u2019t sync. Check the address in Settings, and that the script is deployed with access for Anyone.';
+		else if (problem === 'offline') text = waiting ? `Offline. ${changes} will sync when you're back online.` : 'Offline. Showing what\u2019s on this device.';
+		else if (problem) text = `Couldn't sync: ${problem}.`;
+		else text = waiting ? `${changes} waiting to sync.` : 'Synced.';
+		$('sync').textContent = text;
+		showNudge();
+	}
+
+	// ── Views ────────────────────────────────────
+
+	const view = () => document.querySelector('[name=view]:checked').value;
+	function showView() {
+		for (const v of ['log', 'history', 'progress']) $('view-' + v).hidden = view() !== v;
+		if (view() === 'history') renderHistory();
+		if (view() === 'progress') renderProgress();
+	}
+	document.querySelectorAll('[name=view]').forEach(r => r.addEventListener('change', showView));
+
+	const exercise = name => D.exercises.find(e => e.name === name);
+	const byName = (a, b) => a.name.localeCompare(b.name);
+	function fillSelect(select, groups, first) {
+		const was = select.value;
+		select.replaceChildren(...(first ? [el('option', { value: '', textContent: first })] : []));
+		for (const [label, names] of groups) {
+			if (!names.length) continue;
+			const g = el('optgroup', { label });
+			names.forEach(n => g.append(el('option', { value: n, textContent: n })));
+			select.append(g);
+		}
+		select.value = [...select.options].some(o => o.value === was) ? was : select.options[0] ? select.options[0].value : '';
+	}
+
+	// ── Log ──────────────────────────────────────
+
+	let form = null;  // the workout being filled in
+	let editing = null;
+
+	function renderPicker() {
+		const of = type => D.exercises.filter(e => e.type === type).sort(byName).map(e => e.name);
+		fillSelect($('exercise'), [['Weights', of('Weights')], ['Cardio', of('Cardio')], ['', ['New exercise…']]], 'Pick an exercise');
+		$('exercise').lastElementChild.lastElementChild.value = '+new';
+		if (form && !exercise(form.exercise) && !editing) clearForm();
+		else if (form) $('exercise').value = form.exercise;
+	}
+
+	// Starts a workout with your sets from last time
+	function start(name, from) {
+		const ex = exercise(name), type = from ? from.type : ex ? ex.type : 'Weights';
+		const last = from || W.latest(D.entries, name, editing);
+		const copy = s => ({ weight: s.weight, unit: s.unit, reps: s.reps, duration: s.duration, intensity: s.intensity, distance: s.distance, distUnit: s.distUnit });
+		let sets = last && last.sets.length ? last.sets.map(copy) : [];
+		if (type === 'Cardio') sets = [sets[0] || { duration: '', intensity: '', distance: '', distUnit: (ex && ex.unit) || 'km' }];
+		if (type === 'Weights' && !sets.length) sets = [{ weight: '', unit: (ex && ex.unit) || D.settings.unit, reps: '' }];
+		form = { exercise: name, type, sets, notes: from ? from.notes : '', unit: sets[0].unit || D.settings.unit, distUnit: sets[0].distUnit || 'km' };
+		$('last').textContent = from ? '' : last ? `Last time, ${niceDate(last.date)}: ${W.summary(last)}` : 'First time logging this one.';
+		renderForm();
+	}
+
+	function clearForm() {
+		form = null;
+		editing = null;
+		$('exercise').value = '';
+		$('last').textContent = '';
+		renderForm();
+	}
+
+	const STEPS = { reps: 1, duration: 1, intensity: 1, distance: { km: 0.5, mi: 0.25, m: 50 } };
+	function step(field) {
+		if (field === 'weight') return +(form.unit === 'lb' ? D.settings.stepLb : D.settings.stepKg) || 1;
+		return field === 'distance' ? STEPS.distance[form.distUnit] : STEPS[field];
+	}
+
+	// − input + , tied to a value in the form
+	function stepper(box, field, read, write, id, label) {
+		const input = el('input', { type: 'text', inputMode: field === 'reps' || field === 'intensity' ? 'numeric' : 'decimal', value: W.fmt(read()), autocomplete: 'off' });
+		if (id) input.id = id;
+		input.setAttribute('aria-label', label);
+		const bump = sign => {
+			const now = W.num(input.value), by = step(field);
+			let next = now === '' ? (sign > 0 ? (field === 'intensity' ? 5 : by) : 0) : W.round(now + sign * by, 3);
+			next = Math.max(field === 'intensity' ? 1 : 0, Math.min(field === 'intensity' ? 10 : Infinity, next));
+			input.value = W.fmt(next);
+			write(next);
+		};
+		const minus = el('button', { type: 'button', textContent: '−' }), plus = el('button', { type: 'button', textContent: '+' });
+		minus.setAttribute('aria-label', 'Less ' + label);
+		plus.setAttribute('aria-label', 'More ' + label);
+		minus.addEventListener('click', () => bump(-1));
+		plus.addEventListener('click', () => bump(1));
+		input.addEventListener('input', () => write(W.num(input.value)));
+		input.addEventListener('focus', () => input.select());
+		box.replaceChildren(minus, input, plus);
+	}
+
+	function renderForm() {
+		$('entry').hidden = !form;
+		$('editing').hidden = !editing;
+		$('delete').hidden = !editing;
+		$('save').textContent = editing ? 'Save changes' : 'Save';
+		if (!form) return renderDay();
+		$('weights').hidden = form.type !== 'Weights';
+		$('cardio').hidden = form.type !== 'Cardio';
+		$('notes').value = form.notes;
+		requestAnimationFrame(() => fit($('notes')));
+		if (form.type === 'Weights') {
+			document.querySelector(`[name=unit][value=${form.unit}]`).checked = true;
+			$('weight-head').textContent = `Weight (${form.unit})`;
+			$('sets').replaceChildren(...form.sets.map((s, i) => {
+				const w = el('div', { className: 'stepper' }), r = el('div', { className: 'stepper' });
+				stepper(w, 'weight', () => s.weight, v => { s.weight = v; }, null, `weight, set ${i + 1}`);
+				stepper(r, 'reps', () => s.reps, v => { s.reps = v; }, null, `reps, set ${i + 1}`);
+				const remove = el('button', { type: 'button', className: 'remove', textContent: '×' });
+				remove.setAttribute('aria-label', `Remove set ${i + 1}`);
+				remove.addEventListener('click', () => {
+					if (form.sets.length > 1) form.sets.splice(i, 1); else Object.assign(s, { weight: '', reps: '' });
+					renderForm();
+				});
+				return el('div', { className: 'set' }, el('span', { className: 'n muted', textContent: i + 1 }), w, r, remove);
+			}));
+		} else {
+			const s = form.sets[0];
+			document.querySelector(`[name=dist-unit][value=${form.distUnit}]`).checked = true;
+			for (const [field, label] of [['duration', 'time in minutes'], ['intensity', 'intensity'], ['distance', 'distance']]) {
+				stepper(document.querySelector(`#cardio [data-field=${field}]`), field, () => s[field], v => { s[field] = v; }, field, label);
+			}
+		}
+		renderDay();
+	}
+
+	$('exercise').addEventListener('change', () => {
+		const v = $('exercise').value;
+		if (v === '+new') { $('exercise').value = form ? form.exercise : ''; return openNew(); }
+		if (!v) return clearForm();
+		start(v);
+	});
+	document.querySelectorAll('[name=unit]').forEach(r => r.addEventListener('change', () => {
+		form.unit = r.value;  // the numbers stay: they're what's on your weights
+		form.sets.forEach(s => { s.unit = r.value; });
+		$('weight-head').textContent = `Weight (${form.unit})`;
+	}));
+	document.querySelectorAll('[name=dist-unit]').forEach(r => r.addEventListener('change', () => { form.distUnit = r.value; form.sets[0].distUnit = r.value; }));
+	// Notes grow as you type more lines
+	const fit = box => { box.style.height = 'auto'; box.style.height = box.scrollHeight + 4 + 'px'; };
+	$('notes').addEventListener('input', () => { form.notes = $('notes').value; fit($('notes')); });
+	$('add-set').addEventListener('click', () => {
+		const last = form.sets[form.sets.length - 1];
+		form.sets.push({ weight: last.weight, unit: form.unit, reps: last.reps });
+		renderForm();  // no focus, so the keyboard stays closed
+	});
+
+	function say(text) { $('status').textContent = text; }
+
+	$('save').addEventListener('click', () => {
+		if (!form) return;
+		let sets;
+		if (form.type === 'Weights') {
+			sets = form.sets.filter(s => s.weight !== '' || s.reps !== '').map(s => ({ weight: s.weight, unit: form.unit, reps: s.reps }));
+			if (!sets.length) return say('Fill in at least one set first.');
+		} else {
+			const s = form.sets[0];
+			if (s.duration === '' && s.distance === '') return say('Fill in the time or distance first.');
+			sets = [{ duration: s.duration, intensity: s.intensity, distance: s.distance, distUnit: form.distUnit }];
+		}
+		const old = editing && D.entries[editing];
+		const entry = { id: editing || uuid(), date: $('date').value || today(), exercise: form.exercise, type: form.type, notes: form.notes.trim(), logged: old ? old.logged : new Date().toISOString(), sets };
+		D.entries[entry.id] = entry;
+		queue({ type: 'save', id: entry.id });
+		say(`${old ? 'Updated' : 'Saved'} ${entry.exercise}.`);
+		clearForm();
+		sync();
+	});
+
+	function edit(id) {
+		const e = D.entries[id];
+		if (!e) return;
+		editing = id;
+		document.querySelector('[name=view][value=log]').checked = true;
+		showView();
+		$('date').value = e.date;
+		if (!exercise(e.exercise)) D.exercises.push({ name: e.exercise, type: e.type, unit: '' }), renderPicker();
+		$('exercise').value = e.exercise;
+		$('editing-name').textContent = `${e.exercise}, ${niceDate(e.date)}`;
+		say('');
+		start(e.exercise, e);
+		scrollTo({ top: 0, behavior: 'smooth' });
+	}
+
+	$('cancel-edit').addEventListener('click', () => { clearForm(); say(''); });
+	$('delete').addEventListener('click', () => {
+		const e = D.entries[editing];
+		if (!e || !confirm(`Delete ${e.exercise} from ${niceDate(e.date)}?`)) return;
+		delete D.entries[editing];
+		queue({ type: 'delete', id: editing });
+		say(`Deleted ${e.exercise}.`);
+		clearForm();
+		sync();
+	});
+
+	// A day's workouts, each with an Edit button
+	function dayBlock(date, entries, heading) {
+		return el('div', { className: 'day' },
+			el('p', { className: 'day-name', textContent: heading || niceDate(date) }),
+			...entries.map(e => {
+				const button = el('button', { type: 'button', textContent: 'Edit' });
+				button.setAttribute('aria-label', `Edit ${e.exercise}`);
+				button.addEventListener('click', () => edit(e.id));
+				return el('div', { className: 'entry' },
+					el('div', {}, el('b', { textContent: e.exercise }), el('span', { className: 'muted', textContent: W.summary(e) }), ...(e.notes ? [el('span', { className: 'muted', textContent: e.notes })] : [])),
+					button);
+			}));
+	}
+
+	function renderDay() {
+		const date = $('date').value || today();
+		const list = W.sorted(D.entries).filter(e => e.date === date).reverse();  // in the order you did them
+		$('day').replaceChildren(...(list.length ? [dayBlock(date, list, date === today() ? 'Today so far' : `Saved for ${niceDate(date)}`)] : []));
+	}
+	$('date').addEventListener('change', () => { if (form && !editing) start(form.exercise); renderDay(); });
+
+	// ── History ──────────────────────────────────
+
+	let shown = 15;
+	function renderHistory() {
+		const names = [...new Set(Object.values(D.entries).map(e => e.exercise))].sort((a, b) => a.localeCompare(b));
+		fillSelect($('h-exercise'), [['', names]], 'All exercises');
+		const pick = $('h-exercise').value, byDate = new Map();
+		for (const e of W.sorted(D.entries)) {
+			if (pick && e.exercise !== pick) continue;
+			if (!byDate.has(e.date)) byDate.set(e.date, []);
+			byDate.get(e.date).push(e);
+		}
+		const dates = [...byDate.keys()];
+		$('history').replaceChildren(...(dates.length ? dates.slice(0, shown).map(d => dayBlock(d, byDate.get(d).reverse())) : [el('p', { className: 'muted', textContent: 'Nothing logged yet.' })]));
+		$('more').hidden = dates.length <= shown;
+	}
+	$('h-exercise').addEventListener('change', () => { shown = 15; renderHistory(); });
+	$('more').addEventListener('click', () => { shown += 15; renderHistory(); });
+
+	// ── Progress ─────────────────────────────────
+
+	let metric = {};
+	function renderProgress() {
+		const done = [...new Set(Object.values(D.entries).map(e => e.exercise))];
+		const of = type => done.filter(n => (W.latest(D.entries, n) || {}).type === type).sort((a, b) => a.localeCompare(b));
+		fillSelect($('p-exercise'), [['Weights', of('Weights')], ['Cardio', of('Cardio')]]);
+		const name = $('p-exercise').value;
+		if (!name) {
+			$('p-metric').replaceChildren();
+			$('stats').replaceChildren();
+			$('chart').replaceChildren(el('p', { className: 'muted', textContent: 'Log a workout to see your progress here.' }));
+			return;
+		}
+		const last = W.latest(D.entries, name), type = last.type, options = W.METRICS[type];
+		const chosen = metric[type] && options.some(o => o[0] === metric[type]) ? metric[type] : options[0][0];
+		$('p-metric').replaceChildren(...options.map(([value, label]) => {
+			const input = el('input', { type: 'radio', name: 'metric', value, checked: value === chosen });
+			input.addEventListener('change', () => { metric[type] = value; renderProgress(); });
+			return el('label', {}, input, el('span', { textContent: label }));
+		}));
+		const unit = chosen === 'distance' ? last.sets[0].distUnit : D.settings.unit;
+		const label = { heaviest: unit, total: unit, reps: 'reps', duration: 'min', distance: unit, intensity: '' }[chosen];
+		const points = W.series(D.entries, name, chosen, unit);
+		if (!points.length) {
+			$('chart').replaceChildren(el('p', { className: 'muted', textContent: 'No numbers for this yet.' }));
+			$('stats').replaceChildren();
+			return;
+		}
+		$('chart').innerHTML = W.chart(points, $('chart').clientWidth || 600, label);  // only numbers and dates go in
+		const best = points.reduce((a, b) => (b.value >= a.value ? b : a)), first = points[0], end = points[points.length - 1];
+		const value = p => `${W.fmt(p.value)}${label ? ' ' + label : ''}`, change = W.round(end.value - first.value);
+		$('stats').replaceChildren(...[
+			['Latest', value(end), niceDate(end.date)], ['Best', value(best), niceDate(best.date)],
+			['Days logged', String(points.length), `since ${niceDate(first.date)}`], ['Change', `${change > 0 ? '+' : ''}${W.fmt(change)}${label ? ' ' + label : ''}`, 'first to latest'],
+		].map(([t, v, s]) => el('div', {}, el('dt', { textContent: t }), el('dd', { textContent: v }), el('span', { className: 'muted', textContent: s }))));
+	}
+	$('p-exercise').addEventListener('change', renderProgress);
+	let resized;
+	addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { if (view() === 'progress') renderProgress(); }, 150); });
+
+	// ── A bubble above Settings until a Sheet is connected ──
+
+	// Closing it hides it until the page is opened again
+	let nudgeClosed = false;
+	function showNudge() {
+		$('nudge').hidden = connected() || nudgeClosed;
+	}
+	$('nudge-close').addEventListener('click', () => {
+		nudgeClosed = true;
+		$('nudge').hidden = true;
+	});
+	$('nudge-settings').addEventListener('click', () => $('open-settings').click());
+
+	// ── Pop-ups ──────────────────────────────────
+
+
+	// Opening a pop-up focuses the pop-up itself, so Done isn't highlighted
+	const showModal = HTMLDialogElement.prototype.showModal;
+	HTMLDialogElement.prototype.showModal = function () {
+		showModal.call(this);
+		this.tabIndex = -1;
+		this.focus({ preventScroll: true });
+	};
+
+	// iPhone: keep pop-ups above the keyboard, and their header (with Done) in view
+	(function () {
+		const vv = window.visualViewport;
+		if (vv) {
+			const fit = () => document.documentElement.style.setProperty('--vh', vv.height + 'px');
+			vv.addEventListener('resize', fit);
+			fit();
+		}
+		document.querySelectorAll('dialog').forEach(d => {
+			d.addEventListener('scroll', () => { if (d.scrollTop) d.scrollTop = 0; });
+			d.addEventListener('focusin', e => {
+				const body = d.querySelector('.dialog-body');
+				if (body && body.contains(e.target)) setTimeout(() => { d.scrollTop = 0; e.target.scrollIntoView({ block: 'nearest' }); }, 300);
+			});
+		});
+	})();
+
+	document.querySelectorAll('dialog').forEach(d => {
+		d.querySelector('[data-close]').addEventListener('click', () => d.close());
+		d.addEventListener('click', e => { if (e.target === d) d.close(); });  // tapping outside
+	});
+	$('open-guide').addEventListener('click', () => $('guide').showModal());
+
+	function openSettings() {
+		document.querySelector(`[name=default-unit][value=${D.settings.unit}]`).checked = true;
+		$('step-kg').value = D.settings.stepKg;
+		$('step-lb').value = D.settings.stepLb;
+		fillConnection();
+		renderExerciseList();
+		$('settings').showModal();
+	}
+	$('open-settings').addEventListener('click', openSettings);
+
+	// ── The Sheet connection ─────────────────────
+	// Once connected, the address and key are locked until you tap Edit.
+
+	let editingSheet = false;
+	function showConnection(message) {
+		const on = connected(), locked = on && !editingSheet;
+		for (const id of ['url', 'key']) { $(id).readOnly = locked; $(id).classList.toggle('locked', locked); }
+		$('connect').disabled = locked;
+		$('edit-sheet').disabled = !on;
+		$('edit-sheet').textContent = editingSheet ? 'Cancel' : 'Edit';
+		$('disconnect').hidden = !(on && editingSheet);
+		$('sheet-state').className = 'sheet-state' + (on ? ' on' : '') + (on && problem && problem !== 'offline' ? ' trouble' : '');
+		$('sheet-state-text').textContent = !on ? 'Not connected' : problem === 'key' ? 'Key not accepted' : problem && problem !== 'offline' ? 'Connected, but not syncing' : problem === 'offline' ? 'Connected, offline for now' : 'Sync is on';
+		$('connect-status').textContent = message !== undefined ? message : on ? $('sync').textContent : 'Paste in the address and key from setting up sync, then tap Save. The Guide shows how.';
+	}
+	function fillConnection() {
+		const c = { url: D.settings.url, key: D.settings.key };
+		$('url').value = c.url;
+		$('key').value = c.key;
+		editingSheet = false;
+		showConnection();
+	}
+	// The Guide link in Settings opens the Guide at the Sheet setup
+	document.querySelectorAll('[data-open-guide]').forEach(b => b.addEventListener('click', () => {
+		$('settings').close();
+		$('guide').showModal();
+		const at = $(b.dataset.openGuide || 'guide-setup');
+		if (at) at.scrollIntoView({ block: 'start' });
+	}));
+	$('edit-sheet').addEventListener('click', () => {
+		if (editingSheet) return fillConnection();  // Cancel puts back what was there
+		editingSheet = true;
+		showConnection('Change the address or key, then tap Save.');
+		$('url').focus();
+	});
+	$('connect').addEventListener('click', async () => {
+		const url = $('url').value.trim(), key = $('key').value.trim();
+		if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) {
+			showConnection('That address doesn\u2019t look right. It starts with https://script.google.com/macros/s/ and ends with /exec.');
+			return;
+		}
+		if (!key) { showConnection('Paste in the key too.'); return; }
+		Object.assign(D.settings, { url, key });
+		keep();
+		editingSheet = false;
+		showConnection('Connecting…');
+		await sync();
+		showConnection(problem ? $('sync').textContent : 'Connected. Your workouts are syncing.');
+	});
+	$('disconnect').addEventListener('click', () => {
+		Object.assign(D.settings, { url: '', key: '' });
+		keep();
+		problem = '';
+		fillConnection();
+		showConnection('Sync is off on this device. Your workouts stay here, and in what was already synced.');
+		showSync();
+	});
+	const prefsChanged = () => { queue({ type: 'prefs' }); sync(); };
+	document.querySelectorAll('[name=default-unit]').forEach(r => r.addEventListener('change', () => { D.settings.unit = r.value; prefsChanged(); }));
+	for (const [id, key] of [['step-kg', 'stepKg'], ['step-lb', 'stepLb']]) {
+		$(id).addEventListener('change', () => { const v = W.num($(id).value); if (v > 0) { D.settings[key] = v; prefsChanged(); } else $(id).value = D.settings[key]; });
+	}
+
+	function renderExerciseList() {
+		$('exercise-list').replaceChildren(...['Weights', 'Cardio'].flatMap(type => D.exercises.filter(e => e.type === type).sort(byName).map(e => {
+			const remove = el('button', { type: 'button', textContent: 'Remove' });
+			remove.setAttribute('aria-label', `Remove ${e.name}`);
+			remove.addEventListener('click', () => {
+				if (!confirm(`Remove ${e.name} from the list? Its history stays.`)) return;
+				D.exercises = D.exercises.filter(x => x !== e);
+				queue({ type: 'exercises' });
+				renderExerciseList();
+				renderPicker();
+				sync();
+			});
+			return el('div', { className: 'list-item' }, el('span', {}, e.name + ' ', el('span', { className: 'muted', textContent: type })), remove);
+		})));
+	}
+
+	let addFromPicker = false;
+	function openNew(fromSettings) {
+		addFromPicker = !fromSettings;
+		$('new-name').value = '';
+		$('new-status').textContent = '';
+		$('new-exercise').showModal();
+		$('new-name').focus();
+	}
+	$('add-exercise').addEventListener('click', () => openNew(true));
+	$('new-form').addEventListener('submit', e => {
+		e.preventDefault();
+		const name = $('new-name').value.trim().replace(/\s+/g, ' '), type = document.querySelector('[name=new-type]:checked').value;
+		if (!name) return void ($('new-status').textContent = 'Give it a name first.');
+		if (D.exercises.some(x => x.name.toLowerCase() === name.toLowerCase())) return void ($('new-status').textContent = 'That one\u2019s already in the list.');
+		D.exercises.push({ name, type, unit: type === 'Cardio' ? 'km' : '' });
+		queue({ type: 'exercises' });
+		$('new-exercise').close();
+		renderPicker();
+		renderExerciseList();
+		if (addFromPicker) { editing = null; $('exercise').value = name; start(name); }
+		sync();
+	});
+
+	$('copy-script').addEventListener('click', async () => {
+		const button = $('copy-script');
+		try {
+			const text = fetch('../../assets/gs/sheet-script.gs').then(r => { if (!r.ok) throw new Error(); return r.text(); });
+			// Safari needs the copy to start right at the tap, so it's given the download to wait for
+			if (window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(t => new Blob([t], { type: 'text/plain' })) })]);
+			else await navigator.clipboard.writeText(await text);
+			button.textContent = 'Copied';
+		} catch (e) {
+			button.textContent = 'Couldn\u2019t copy';
+			open('../../assets/gs/sheet-script.gs', '_blank', 'noopener');
+		}
+		setTimeout(() => { button.textContent = 'Copy the script'; }, 2000);
+	});
+
+	$('export').addEventListener('click', () => {
+		const cell = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+		const lines = [W.SET_COLUMNS.map(c => c[0])].concat(W.sorted(D.entries).reverse().flatMap(W.rows));
+		const link = el('a', { href: URL.createObjectURL(new Blob([lines.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' })), download: `workouts-${today()}.csv` });
+		link.click();
+		setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+	});
+
+	// ── Starting up ──────────────────────────────
+
+	function renderAll() {
+		renderPicker();
+		if (form && !editing) $('exercise').value = form.exercise;
+		renderDay();
+		if (view() === 'history') renderHistory();
+		if (view() === 'progress') renderProgress();
+	}
+
+	$('date').value = today();
+	renderAll();
+	renderForm();
+	showSync();
+	sync();
+	addEventListener('online', sync);
+	document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - D.lastSync > 60000) sync(); });
+})();
+		</script>
