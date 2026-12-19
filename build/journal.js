@@ -350,7 +350,6 @@ const J = (function () {
 	let editing = null, emoji = '', rating = 0, touched = false, emojiError = '';
 	const onDate = d => J.newest(D.entries).find(e => e.date === d);
 	// Messages pop up at the bottom for a few seconds, longer if there's more to read; a deletion offers Undo.
-	// As a popover, a toast shows above any open pop-up, like Settings.
 	let toastTimer;
 	function say(text, undo) {
 		if (!text) return;  // nothing to say: let any message finish on its own
@@ -359,9 +358,11 @@ const J = (function () {
 		$('toast-text').textContent = text;
 		$('toast-undo').hidden = !undo;
 		$('toast-undo').onclick = () => { hide(); undo(); };
-		if (t.showPopover) { try { if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); } catch (e) {} }
-		requestAnimationFrame(() => t.classList.add('show'));
-		const hide = () => { t.classList.remove('show'); setTimeout(() => { if (!t.classList.contains('show') && t.hidePopover) try { t.hidePopover(); } catch (e) {} }, 250); };
+		// An open pop-up blocks taps outside it, so the toast goes inside the top one (or back under the page)
+		const host = [...document.querySelectorAll('dialog[open]')].pop() || $('toast-home');
+		if (t.parentElement !== host) { t.classList.remove('show'); host.append(t); }
+		requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add('show')));
+		const hide = () => t.classList.remove('show');
 		toastTimer = setTimeout(hide, Math.min(8000, (undo ? 6000 : 3000) + text.length * 30));
 	}
 	let lat = '', lng = '';  // set when you tap the pin, cleared if you type a different place

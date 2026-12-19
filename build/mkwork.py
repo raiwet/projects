@@ -105,8 +105,6 @@ css='''			.tool .logo { margin-bottom: 1rem; }
 
 			/* Messages (toasts): pop up at the bottom for a few seconds */
 			.toast { position: fixed; left: 50%; bottom: calc(1.2rem + env(safe-area-inset-bottom)); z-index: 20; display: flex; align-items: center; gap: 0.9rem; max-width: calc(100% - 2rem); box-sizing: border-box; padding: 0.7rem 1.2rem; border-radius: 18px; background: var(--brand); color: var(--brand-ink); box-shadow: 0 8px 28px rgb(0 0 0 / 0.25); font-weight: 600; opacity: 0; pointer-events: none; transform: translate(-50%, 1rem); transition: opacity 0.2s, transform 0.2s; }
-			.toast[popover] { inset: auto; left: 50%; right: auto; top: auto; bottom: calc(1.2rem + env(safe-area-inset-bottom)); margin: 0; border: 0; overflow: visible; }
-			.toast[popover]:not(:popover-open) { display: none; }
 			.toast.show { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
 			.tool .toast button { flex: none; min-height: 32px; padding: 0.1rem 0.9rem; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--brand-ink) 22%, transparent); color: inherit; font-weight: 700; }
 			@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
@@ -248,7 +246,7 @@ body='''		<nav class="nav" id="site-nav" data-logo></nav>
 			</section>
 
 			<div class="foot">
-				<div class="toast" id="toast" role="status" aria-live="polite" popover="manual"><span id="toast-text"></span><button type="button" id="toast-undo" hidden>Undo</button></div>
+				<div id="toast-home"><div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-text"></span><button type="button" id="toast-undo" hidden>Undo</button></div></div>
 				<div class="nudge" id="nudge" role="note" hidden>
 					<p>Connect a Google Sheet, so everything is saved there and on your other devices.</p>
 					<p><button type="button" class="link" id="nudge-settings">Open Settings</button> · <button type="button" class="link" data-open-guide>How to set it up</button></p>
