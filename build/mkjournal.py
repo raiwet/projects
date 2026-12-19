@@ -185,7 +185,6 @@ body=f'''		<nav class="nav" id="site-nav" data-logo></nav>
 				</div>
 				<div class="row" id="delete-row" hidden><button type="button" class="quiet" id="delete">Delete this entry</button></div>
 				</div>
-				<p class="status" id="status" role="status"></p>
 				<div class="memories side" id="memories" hidden>
 					<h2>On this day</h2>
 					<div class="memory-list" id="memory-list"></div>

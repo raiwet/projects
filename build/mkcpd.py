@@ -159,7 +159,6 @@ body=f'''		<nav class="nav" id="site-nav" data-logo></nav>
 					<button type="button" id="cancel" hidden>Cancel</button>
 				</div>
 				<div class="row" id="delete-row" hidden><button type="button" class="quiet" id="delete">Delete this activity</button></div>
-				<p class="status" id="status" role="status"></p>
 				<div class="log-summary side" id="log-summary"></div>
 			</section>
 

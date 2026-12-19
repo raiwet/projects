@@ -112,6 +112,11 @@
 			#disconnect-row:has([hidden]) { display: none; }
 			.tool button.quiet { flex: 0 1 auto; padding-left: 0; padding-right: 0; border-color: transparent; color: var(--text-muted); font-weight: 400; text-decoration: underline; text-underline-offset: 0.2em; }
 
+			/* Messages (toasts): pop up at the bottom for a few seconds */
+			.toast { position: fixed; left: 50%; bottom: calc(1.2rem + env(safe-area-inset-bottom)); z-index: 20; display: flex; align-items: center; gap: 0.9rem; max-width: calc(100% - 2rem); box-sizing: border-box; padding: 0.7rem 1.2rem; border-radius: 18px; background: var(--brand); color: var(--brand-ink); box-shadow: 0 8px 28px rgb(0 0 0 / 0.25); font-weight: 600; opacity: 0; pointer-events: none; transform: translate(-50%, 1rem); transition: opacity 0.2s, transform 0.2s; }
+			.toast.show { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+			.tool .toast button { flex: none; min-height: 32px; padding: 0.1rem 0.9rem; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--brand-ink) 22%, transparent); color: inherit; font-weight: 700; }
+			@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
 			/* Pop-ups */
 			dialog { box-sizing: border-box; width: min(36rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); padding: 0; border: 0; border-radius: 20px; background: var(--bg); color: var(--text); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
 			dialog:focus { outline: none; }
@@ -294,7 +299,6 @@
 					<button type="button" id="cancel" hidden>Cancel</button>
 				</div>
 				<div class="row" id="delete-row" hidden><button type="button" class="quiet" id="delete">Delete this activity</button></div>
-				<p class="status" id="status" role="status"></p>
 				<div class="log-summary side" id="log-summary"></div>
 			</section>
 
@@ -320,6 +324,7 @@
 			<div id="print-sheet"></div>
 
 			<div class="foot">
+				<div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-text"></span><button type="button" id="toast-undo" hidden>Undo</button></div>
 				<div class="nudge" id="nudge" role="note" hidden>
 					<p>Connect a Google Sheet, so everything is saved there and on your other devices.</p>
 					<p><button type="button" class="link" id="nudge-settings">Open Settings</button> · <button type="button" class="link" data-open-guide>How to set it up</button></p>
@@ -1027,7 +1032,18 @@ const S = (function () {
 	// ── Log an activity ──────────────────────────
 
 	let editing = null;
-	const say = text => { $('status').textContent = text; };
+	// Messages pop up at the bottom for a few seconds, longer if there's more to read; a deletion offers Undo
+	let toastTimer;
+	function say(text, undo) {
+		if (!text) return;  // nothing to say: let any message finish on its own
+		const t = $('toast');
+		clearTimeout(toastTimer);
+		$('toast-text').textContent = text;
+		$('toast-undo').hidden = !undo;
+		$('toast-undo').onclick = () => { t.classList.remove('show'); undo(); };
+		t.classList.add('show');
+		toastTimer = setTimeout(() => t.classList.remove('show'), Math.min(8000, (undo ? 6000 : 3000) + text.length * 30));
+	}
 	const catNow = () => (document.querySelector('[name=cat]:checked') || {}).value || '';
 
 	$('cats').replaceChildren(...R.CATS.map(c => el('label', {}, el('input', { type: 'radio', name: 'cat', value: c.id }), el('span', { textContent: c.short }))));
@@ -1103,6 +1119,8 @@ const S = (function () {
 		if (cat === 'technical' && !k && old) e.credits = old.credits;  // imported, kind unknown: keep its credits
 		if (old && R.carriedFor(old)) { e.kind = old.kind; e.credits = hours > 0 ? hours : old.credits; e.hours = ''; }
 		e.credits = R.credits(e);
+		const same = (a, b) => ['date', 'end', 'title', 'org', 'cat', 'kind', 'hours', 'credits', 'ethics', 'verif', 'notes'].every(k => String(a[k] ?? '') === String(b[k] ?? ''));
+		if (old && same(old, e)) { clearForm(true); return; }  // nothing changed
 		D.entries[e.id] = e;
 		queue({ type: 'save', id: e.id });
 		const joined = D.settings.joined;
@@ -1114,13 +1132,19 @@ const S = (function () {
 	$('cancel').addEventListener('click', () => { clearForm(); say(''); });
 	$('delete').addEventListener('click', () => {
 		const e = D.entries[editing];
-		if (!e || !confirm(`Delete "${e.title}"? This can't be undone.`)) return;
-		delete D.entries[editing];
-		queue({ type: 'delete', id: editing });
+		if (!e) return;
+		delete D.entries[e.id];
+		queue({ type: 'delete', id: e.id });
 		clearForm();
-		say('Deleted.');
-		renderLogSummary();
+		renderAll();
 		sync();
+		say(`Deleted \u201c${e.title}\u201d.`, () => {
+			D.entries[e.id] = e;
+			queue({ type: 'save', id: e.id });
+			renderAll();
+			sync();
+			say('It\u2019s back.');
+		});
 	});
 
 	// A line under the form: where this year stands

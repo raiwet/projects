@@ -103,6 +103,11 @@ css='''			.tool .logo { margin-bottom: 1rem; }
 			#disconnect-row:has([hidden]) { display: none; }
 			.tool button.quiet { flex: 0 1 auto; padding-left: 0; padding-right: 0; border-color: transparent; color: var(--text-muted); font-weight: 400; text-decoration: underline; text-underline-offset: 0.2em; }
 
+			/* Messages (toasts): pop up at the bottom for a few seconds */
+			.toast { position: fixed; left: 50%; bottom: calc(1.2rem + env(safe-area-inset-bottom)); z-index: 20; display: flex; align-items: center; gap: 0.9rem; max-width: calc(100% - 2rem); box-sizing: border-box; padding: 0.7rem 1.2rem; border-radius: 18px; background: var(--brand); color: var(--brand-ink); box-shadow: 0 8px 28px rgb(0 0 0 / 0.25); font-weight: 600; opacity: 0; pointer-events: none; transform: translate(-50%, 1rem); transition: opacity 0.2s, transform 0.2s; }
+			.toast.show { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+			.tool .toast button { flex: none; min-height: 32px; padding: 0.1rem 0.9rem; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--brand-ink) 22%, transparent); color: inherit; font-weight: 700; }
+			@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
 			/* Pop-ups */
 			dialog { box-sizing: border-box; width: min(36rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); padding: 0; border: 0; border-radius: 20px; background: var(--bg); color: var(--text); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
 			dialog:focus { outline: none; }
@@ -139,11 +144,6 @@ work_only='''
 			.button.video svg { fill: currentColor; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
 			.ex-name { display: flex; flex-direction: column; min-width: 0; }
 			.ex-bits { font-size: 0.9rem; }
-			/* Messages: a pill that pops up at the bottom for a few seconds */
-			.toast { position: fixed; left: 50%; bottom: calc(1.2rem + env(safe-area-inset-bottom)); z-index: 20; display: flex; align-items: center; gap: 0.9rem; max-width: calc(100% - 2rem); box-sizing: border-box; padding: 0.7rem 1.2rem; border-radius: 999px; background: var(--brand); color: var(--brand-ink); box-shadow: 0 8px 28px rgb(0 0 0 / 0.25); font-weight: 600; opacity: 0; pointer-events: none; transform: translate(-50%, 1rem); transition: opacity 0.2s, transform 0.2s; }
-			.toast.show { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
-			.tool .toast button { flex: none; min-height: 32px; padding: 0.1rem 0.9rem; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--brand-ink) 22%, transparent); color: inherit; font-weight: 700; }
-			@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
 			.ex-group h4 { margin: 1rem 0 0.3rem; font-size: 0.95rem; color: var(--text-muted); }
 			.ex-group:first-child h4 { margin-top: 0.6rem; }
 			.item-buttons { display: flex; gap: 0.4rem; flex: none; }
@@ -240,9 +240,8 @@ body='''		<nav class="nav" id="site-nav" data-logo></nav>
 				<dl class="stats" id="stats"></dl>
 			</section>
 
-			<div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-text"></span><button type="button" id="toast-undo" hidden>Undo</button></div>
-
 			<div class="foot">
+				<div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-text"></span><button type="button" id="toast-undo" hidden>Undo</button></div>
 				<div class="nudge" id="nudge" role="note" hidden>
 					<p>Connect a Google Sheet, so everything is saved there and on your other devices.</p>
 					<p><button type="button" class="link" id="nudge-settings">Open Settings</button> · <button type="button" class="link" data-open-guide>How to set it up</button></p>

@@ -500,17 +500,17 @@ const W = (function () {
 		renderForm();
 	});
 
-	// Messages pop up at the bottom for a few seconds; a deletion offers Undo
+	// Messages pop up at the bottom for a few seconds, longer if there's more to read; a deletion offers Undo
 	let toastTimer;
 	function say(text, undo) {
+		if (!text) return;  // nothing to say: let any message finish on its own
 		const t = $('toast');
 		clearTimeout(toastTimer);
-		if (!text) { t.classList.remove('show'); return; }
 		$('toast-text').textContent = text;
 		$('toast-undo').hidden = !undo;
 		$('toast-undo').onclick = () => { t.classList.remove('show'); undo(); };
 		t.classList.add('show');
-		toastTimer = setTimeout(() => t.classList.remove('show'), undo ? 6000 : 3000);
+		toastTimer = setTimeout(() => t.classList.remove('show'), Math.min(8000, (undo ? 6000 : 3000) + text.length * 30));
 	}
 	// Two workouts are the same if nothing you can change differs
 	const same = (a, b) => JSON.stringify([a.date, a.exercise, a.notes, a.sets]) === JSON.stringify([b.date, b.exercise, b.notes, b.sets]);

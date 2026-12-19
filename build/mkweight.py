@@ -87,7 +87,6 @@ body='''		<nav class="nav" id="site-nav" data-logo></nav>
 					<button type="button" class="main" id="save">Save</button>
 					<button type="button" id="delete" hidden>Delete</button>
 				</div>
-				<p class="status" id="status" role="status"></p>
 				<div class="side lately desk-only" id="lately" hidden>
 					<h2>Lately</h2>
 					<div class="chart" id="side-chart"></div>
@@ -116,6 +115,7 @@ body='''		<nav class="nav" id="site-nav" data-logo></nav>
 			</section>
 
 			<div class="foot">
+				<div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-text"></span><button type="button" id="toast-undo" hidden>Undo</button></div>
 				<div class="nudge" id="nudge" role="note" hidden>
 					<p>Connect a Google Sheet, so everything is saved there and on your other devices.</p>
 					<p><button type="button" class="link" id="nudge-settings">Open Settings</button> · <button type="button" class="link" data-open-guide>How to set it up</button></p>

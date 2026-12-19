@@ -349,7 +349,18 @@ const J = (function () {
 
 	let editing = null, emoji = '', rating = 0, touched = false, emojiError = '';
 	const onDate = d => J.newest(D.entries).find(e => e.date === d);
-	const say = text => { $('status').textContent = text; };
+	// Messages pop up at the bottom for a few seconds, longer if there's more to read; a deletion offers Undo
+	let toastTimer;
+	function say(text, undo) {
+		if (!text) return;  // nothing to say: let any message finish on its own
+		const t = $('toast');
+		clearTimeout(toastTimer);
+		$('toast-text').textContent = text;
+		$('toast-undo').hidden = !undo;
+		$('toast-undo').onclick = () => { t.classList.remove('show'); undo(); };
+		t.classList.add('show');
+		toastTimer = setTimeout(() => t.classList.remove('show'), Math.min(8000, (undo ? 6000 : 3000) + text.length * 30));
+	}
 	let lat = '', lng = '';  // set when you tap the pin, cleared if you type a different place
 	const form = () => ({ title: $('title').value, text: $('text').value, emoji, rating, location: $('location').value, lat, lng });
 	const same = (a, b) => a.title.trim() === b.title.trim() && a.text.trim() === b.text.trim() && a.emoji === b.emoji && (a.rating || 0) === (b.rating || 0) && (a.location || '').trim() === (b.location || '').trim() && String(a.lat ?? '') === String(b.lat ?? '');
@@ -549,6 +560,8 @@ const J = (function () {
 		const place = $('location').value.trim();
 		const entry = { id: editing || uuid(), date: d, title: $('title').value.trim(), text: $('text').value.trim(), emoji, rating, location: place, lat: place ? lat : '', lng: place ? lng : '', logged: old ? old.logged : now, updated: now };
 		clearTimeout(draftTimer);
+		const same = (a, b) => ['date', 'title', 'text', 'emoji', 'rating', 'location'].every(k => String(a[k] ?? '') === String(b[k] ?? ''));
+		if (old && same(old, entry)) { delete D.drafts[d]; keep(); $('draft-status').textContent = ''; loadDate(); return; }  // nothing changed
 		D.entries[entry.id] = entry;
 		delete D.drafts[d];
 		queue({ type: 'save', id: entry.id });
@@ -559,13 +572,20 @@ const J = (function () {
 	});
 	$('delete').addEventListener('click', () => {
 		const e = D.entries[editing];
-		if (!e || !confirm(`Delete your entry from ${niceDate(e.date, true)}? This can't be undone.`)) return;
-		delete D.entries[editing];
+		if (!e) return;
+		delete D.entries[e.id];
 		delete D.drafts[e.date];
-		queue({ type: 'delete', id: editing });
-		say('Deleted.');
+		queue({ type: 'delete', id: e.id });
 		loadDate();
 		sync();
+		say(`Deleted your entry from ${niceDate(e.date, true)}.`, () => {
+			D.entries[e.id] = e;
+			queue({ type: 'save', id: e.id });
+			loadDate();
+			renderAll();
+			sync();
+			say('It\u2019s back.');
+		});
 	});
 
 	// On this day

@@ -437,7 +437,18 @@ const B = (function () {
 	const step = () => unit() === 'lb' ? 0.2 : 0.1;
 	const latest = except => B.series(D.entries).filter(e => e.id !== except).pop();
 	const onDate = d => Object.values(D.entries).find(e => e.date === d);
-	function say(text) { $('status').textContent = text; }
+	// Messages pop up at the bottom for a few seconds, longer if there's more to read; a deletion offers Undo
+	let toastTimer;
+	function say(text, undo) {
+		if (!text) return;  // nothing to say: let any message finish on its own
+		const t = $('toast');
+		clearTimeout(toastTimer);
+		$('toast-text').textContent = text;
+		$('toast-undo').hidden = !undo;
+		$('toast-undo').onclick = () => { t.classList.remove('show'); undo(); };
+		t.classList.add('show');
+		toastTimer = setTimeout(() => t.classList.remove('show'), Math.min(8000, (undo ? 6000 : 3000) + text.length * 30));
+	}
 
 	function loadDate() {
 		const d = $('date').value || today(), e = onDate(d);
@@ -510,21 +521,30 @@ const B = (function () {
 			fat: B.num($('fat').value), waist: B.num($('waist').value), waistUnit: document.querySelector('[name=waist-unit]:checked').value,
 			notes: $('notes').value.trim(), logged: old ? old.logged : new Date().toISOString(),
 		};
+		const same = (a, b) => ['date', 'weight', 'unit', 'fat', 'waist', 'waistUnit', 'notes'].every(k => String(a[k] ?? '') === String(b[k] ?? ''));
+		if (old && same(old, entry)) { loadDate(); return; }  // nothing changed
 		D.entries[entry.id] = entry;
 		queue({ type: 'save', id: entry.id });
-		say(old ? 'Updated.' : `Saved ${B.fmt(value)} ${unit()}.`);
+		say(old ? 'Changes saved.' : `Saved ${B.fmt(value)} ${unit()}.`);
 		loadDate();
 		sync();
 	});
 	$('delete').addEventListener('click', () => {
 		const e = D.entries[editing];
-		if (!e || !confirm(`Delete your weigh-in from ${niceDate(e.date, true)}?`)) return;
-		delete D.entries[editing];
-		queue({ type: 'delete', id: editing });
-		say('Deleted.');
+		if (!e) return;
+		delete D.entries[e.id];
+		queue({ type: 'delete', id: e.id });
 		loadDate();
 		renderAll();
 		sync();
+		say(`Deleted your weigh-in from ${niceDate(e.date, true)}.`, () => {
+			D.entries[e.id] = e;
+			queue({ type: 'save', id: e.id });
+			loadDate();
+			renderAll();
+			sync();
+			say('It\u2019s back.');
+		});
 	});
 
 	function renderGoalNote() {

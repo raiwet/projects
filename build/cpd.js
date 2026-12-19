@@ -354,7 +354,18 @@ const S = (function () {
 	// ── Log an activity ──────────────────────────
 
 	let editing = null;
-	const say = text => { $('status').textContent = text; };
+	// Messages pop up at the bottom for a few seconds, longer if there's more to read; a deletion offers Undo
+	let toastTimer;
+	function say(text, undo) {
+		if (!text) return;  // nothing to say: let any message finish on its own
+		const t = $('toast');
+		clearTimeout(toastTimer);
+		$('toast-text').textContent = text;
+		$('toast-undo').hidden = !undo;
+		$('toast-undo').onclick = () => { t.classList.remove('show'); undo(); };
+		t.classList.add('show');
+		toastTimer = setTimeout(() => t.classList.remove('show'), Math.min(8000, (undo ? 6000 : 3000) + text.length * 30));
+	}
 	const catNow = () => (document.querySelector('[name=cat]:checked') || {}).value || '';
 
 	$('cats').replaceChildren(...R.CATS.map(c => el('label', {}, el('input', { type: 'radio', name: 'cat', value: c.id }), el('span', { textContent: c.short }))));
@@ -430,6 +441,8 @@ const S = (function () {
 		if (cat === 'technical' && !k && old) e.credits = old.credits;  // imported, kind unknown: keep its credits
 		if (old && R.carriedFor(old)) { e.kind = old.kind; e.credits = hours > 0 ? hours : old.credits; e.hours = ''; }
 		e.credits = R.credits(e);
+		const same = (a, b) => ['date', 'end', 'title', 'org', 'cat', 'kind', 'hours', 'credits', 'ethics', 'verif', 'notes'].every(k => String(a[k] ?? '') === String(b[k] ?? ''));
+		if (old && same(old, e)) { clearForm(true); return; }  // nothing changed
 		D.entries[e.id] = e;
 		queue({ type: 'save', id: e.id });
 		const joined = D.settings.joined;
@@ -441,13 +454,19 @@ const S = (function () {
 	$('cancel').addEventListener('click', () => { clearForm(); say(''); });
 	$('delete').addEventListener('click', () => {
 		const e = D.entries[editing];
-		if (!e || !confirm(`Delete "${e.title}"? This can't be undone.`)) return;
-		delete D.entries[editing];
-		queue({ type: 'delete', id: editing });
+		if (!e) return;
+		delete D.entries[e.id];
+		queue({ type: 'delete', id: e.id });
 		clearForm();
-		say('Deleted.');
-		renderLogSummary();
+		renderAll();
 		sync();
+		say(`Deleted \u201c${e.title}\u201d.`, () => {
+			D.entries[e.id] = e;
+			queue({ type: 'save', id: e.id });
+			renderAll();
+			sync();
+			say('It\u2019s back.');
+		});
 	});
 
 	// A line under the form: where this year stands
