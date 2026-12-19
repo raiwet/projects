@@ -9,16 +9,28 @@ const W = (function () {
 	// The Sheet's columns, with their number formats ('@' is plain text)
 	const SET_COLUMNS = [
 		['Entry ID', '@'], ['Date', 'yyyy-mm-dd'], ['Exercise', '@'], ['Type', '@'], ['Set', '0'],
-		['Weight', 'General'], ['Unit', '@'], ['Weight (kg)', 'General'], ['Reps', '0'],
+		['Weight', 'General'], ['Unit', '@'], ['Weight (kg)', 'General'], ['Reps', '0'], ['Hold (sec)', 'General'],
 		['Time (min)', 'General'], ['Distance', 'General'], ['Distance unit', '@'], ['Intensity', 'General'],
 		['Notes', '@'], ['Logged', '@'],
 	];
-	const EXERCISE_COLUMNS = [['Name', '@'], ['Type', '@'], ['Unit', '@']];
+	const EXERCISE_COLUMNS = [['Name', '@'], ['Type', '@'], ['Unit', '@'], ['Video', '@']];
+
+	// The kinds of exercise, in the order they're listed. Bodyweight ones count reps or time held
+	// (their unit is 'reps' or 'time'); Cardio's unit is its distance unit.
+	const TYPES = [['Weights', 'Weights'], ['Bodyweight', 'Bodyweight'], ['Cardio', 'Cardio'], ['Yoga', 'Yoga & stretching']];
+	const typeOf = v => TYPES.some(t => t[0] === v) ? v : 'Weights';
+	const typeName = v => (TYPES.find(t => t[0] === v) || TYPES[0])[1];
+	const timed = e => e.sets.some(s => s.hold !== '' && s.hold !== undefined);  // a Bodyweight workout counted in seconds
 
 	const STARTERS = ['Bench press', 'Bent-over rows', 'Bicep curls', 'Chest fly', 'Deadlifts', 'Goblet squats', 'Lateral raise',
 		'Overhead extensions', 'Overhead press', 'Pullovers', 'Side raise', 'Split squats', 'Wrist curl']
-		.map(name => ({ name, type: 'Weights', unit: '' }))
-		.concat([['Indoor cycling', 'km'], ['Jogging', 'km'], ['Swimming', 'm'], ['Walking', 'km']].map(([name, unit]) => ({ name, type: 'Cardio', unit })));
+		.map(name => ({ name, type: 'Weights', unit: '', video: '' }))
+		.concat(BODYWEIGHT_STARTERS())
+		.concat([['Indoor cycling', 'km'], ['Jogging', 'km'], ['Swimming', 'm'], ['Walking', 'km']].map(([name, unit]) => ({ name, type: 'Cardio', unit, video: '' })))
+		.concat([{ name: 'Yoga', type: 'Yoga', unit: '', video: '' }]);
+	function BODYWEIGHT_STARTERS() {
+		return [['Crunches', 'reps'], ['Plank', 'time'], ['Push-ups', 'reps'], ['Sit-ups', 'reps']].map(([name, unit]) => ({ name, type: 'Bodyweight', unit, video: '' }));
+	}
 
 	const num = v => {
 		const s = String(v === null || v === undefined ? '' : v).trim().replace(',', '.');
@@ -35,10 +47,11 @@ const W = (function () {
 
 	function rows(entry) {
 		return entry.sets.map((s, i) => {
-			const w = entry.type === 'Weights' ? s.weight : '', d = entry.type === 'Cardio' ? s.distance : '';
-			return [entry.id, entry.date, entry.exercise, entry.type, i + 1,
-				w, w === '' ? '' : s.unit, w === '' ? '' : round(kg(w, s.unit)), entry.type === 'Weights' ? s.reps : '',
-				entry.type === 'Cardio' ? s.duration : '', d, d === '' ? '' : s.distUnit, entry.type === 'Cardio' ? s.intensity : '',
+			const t = entry.type, w = t === 'Weights' ? s.weight : '', d = t === 'Cardio' ? s.distance : '';
+			const has = v => v === undefined ? '' : v;
+			return [entry.id, entry.date, entry.exercise, t, i + 1,
+				w, w === '' ? '' : s.unit, w === '' ? '' : round(kg(w, s.unit)), t === 'Weights' || t === 'Bodyweight' ? has(s.reps) : '', t === 'Bodyweight' ? has(s.hold) : '',
+				t === 'Cardio' || t === 'Yoga' ? has(s.duration) : '', d, d === '' ? '' : s.distUnit, t === 'Cardio' ? has(s.intensity) : '',
 				i === 0 ? entry.notes : '', entry.logged];
 		});
 	}
@@ -54,13 +67,13 @@ const W = (function () {
 			if (!id) continue;
 			const e = entries[id] || (entries[id] = {
 				id, date: String(get(row, 'Date')).slice(0, 10), exercise: String(get(row, 'Exercise')),
-				type: get(row, 'Type') === 'Cardio' ? 'Cardio' : 'Weights', notes: '', logged: String(get(row, 'Logged')), sets: [],
+				type: typeOf(get(row, 'Type')), notes: '', logged: String(get(row, 'Logged')), sets: [],
 			});
 			if (!e.notes && get(row, 'Notes') !== '') e.notes = String(get(row, 'Notes'));
 			const unit = get(row, 'Unit') === 'lb' ? 'lb' : 'kg', distUnit = String(get(row, 'Distance unit'));
 			e.sets.push({
 				n: num(get(row, 'Set')) || e.sets.length + 1,
-				weight: num(get(row, 'Weight')), unit, reps: num(get(row, 'Reps')),
+				weight: num(get(row, 'Weight')), unit, reps: num(get(row, 'Reps')), hold: num(get(row, 'Hold (sec)')),
 				duration: num(get(row, 'Time (min)')), intensity: num(get(row, 'Intensity')),
 				distance: num(get(row, 'Distance')), distUnit: KM[distUnit] ? distUnit : 'km',
 			});
@@ -79,7 +92,8 @@ const W = (function () {
 			const name = String(row[i('Name')] === undefined ? '' : row[i('Name')]).trim();
 			if (!name || seen.has(name.toLowerCase())) continue;
 			seen.add(name.toLowerCase());
-			list.push({ name, type: row[i('Type')] === 'Cardio' ? 'Cardio' : 'Weights', unit: String(row[i('Unit')] || '') });
+			const type = typeOf(row[i('Type')]), unit = String(row[i('Unit')] || '');
+			list.push({ name, type, unit: type === 'Bodyweight' && unit !== 'time' ? 'reps' : unit, video: i('Video') < 0 ? '' : String(row[i('Video')] || '').trim() });
 		}
 		return list;
 	}
@@ -91,6 +105,19 @@ const W = (function () {
 	const latest = (entries, exercise, except) => sorted(entries).find(e => e.exercise === exercise && e.id !== except);
 
 	function summary(e) {
+		if (e.type === 'Yoga') {
+			const s = e.sets[0] || {};
+			return s.duration !== '' && s.duration !== undefined ? `${fmt(s.duration)} min` : 'No details';
+		}
+		if (e.type === 'Bodyweight') {
+			const secs = timed(e), groups = [];
+			for (const s of e.sets) {
+				const v = secs ? s.hold : s.reps, label = v === '' || v === undefined ? '?' : fmt(v) + (secs ? ' s' : '');
+				const last = groups[groups.length - 1];
+				if (last && last.label === label) last.count++; else groups.push({ label, count: 1 });
+			}
+			return groups.map(g => `${g.count} × ${g.label}`).join(', ');
+		}
 		if (e.type === 'Cardio') {
 			const s = e.sets[0] || {};
 			return [s.duration !== '' && `${fmt(s.duration)} min`, s.distance !== '' && `${fmt(s.distance)} ${s.distUnit}`,
@@ -111,6 +138,9 @@ const W = (function () {
 	const METRICS = {
 		Weights: [['heaviest', 'Heaviest'], ['total', 'Total lifted'], ['reps', 'Total reps']],
 		Cardio: [['duration', 'Time'], ['distance', 'Distance'], ['intensity', 'Intensity']],
+		Bodyweight: [['reps', 'Total reps'], ['best', 'Most in a set']],
+		BodyweightTime: [['hold', 'Total time'], ['longest', 'Longest hold']],
+		Yoga: [['duration', 'Time']],
 	};
 
 	// One value per day. unit: kg or lb for weights, km, mi or m for distance.
@@ -124,6 +154,8 @@ const W = (function () {
 				if (metric === 'heaviest' && s.weight !== '') v = inUnit(kg(s.weight, s.unit), unit);
 				if (metric === 'total' && s.weight !== '' && s.reps !== '') v = inUnit(kg(s.weight, s.unit), unit) * s.reps;
 				if (metric === 'reps' && s.reps !== '') v = s.reps;
+				if (metric === 'best' && s.reps !== '') v = s.reps;
+				if ((metric === 'hold' || metric === 'longest') && s.hold !== '' && s.hold !== undefined) v = s.hold;
 				if (metric === 'duration' && s.duration !== '') v = s.duration;
 				if (metric === 'distance' && s.distance !== '') v = s.distance * KM[s.distUnit] / KM[unit];
 				if (metric === 'intensity' && s.intensity !== '') v = s.intensity;
@@ -131,7 +163,7 @@ const W = (function () {
 			}
 		}
 		const sum = v => v.reduce((a, b) => a + b, 0);
-		const combine = metric === 'heaviest' ? v => Math.max(...v) : metric === 'intensity' ? v => sum(v) / v.length : sum;
+		const combine = ['heaviest', 'best', 'longest'].includes(metric) ? v => Math.max(...v) : metric === 'intensity' ? v => sum(v) / v.length : sum;
 		return Object.keys(days).filter(d => days[d].length).sort().map(date => ({ date, value: round(combine(days[date])) }));
 	}
 
@@ -154,7 +186,7 @@ const W = (function () {
 		return `<svg width="${width}" height="${height}" role="img" aria-label="Chart">${ticks}${line}${dots}${dates}</svg>`;
 	}
 
-	return { SETS, EXERCISES, SET_COLUMNS, EXERCISE_COLUMNS, STARTERS, METRICS, num, round, fmt, rows, fromTable, exercisesFrom, sorted, latest, summary, series, chart };
+	return { SETS, EXERCISES, SET_COLUMNS, EXERCISE_COLUMNS, STARTERS, BODYWEIGHT_STARTERS, TYPES, typeName, timed, METRICS, num, round, fmt, rows, fromTable, exercisesFrom, sorted, latest, summary, series, chart };
 })();
 		</script>
 
@@ -174,6 +206,19 @@ const W = (function () {
 	try { D = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
 	D = Object.assign({ entries: {}, exercises: W.STARTERS.slice(), queue: [], lastSync: 0 }, D || {});
 	D.settings = Object.assign({ url: '', key: '', unit: 'kg', stepKg: 2.5, stepLb: 5 }, D.settings || {});
+	// Bodyweight and Yoga came later: give an existing list the starters once. Not on a device that's
+	// connected but hasn't synced yet, since its list is about to come from the Sheet.
+	if (!D.settings.bodyweight) {
+		if (!(D.settings.url && D.settings.key && !D.lastSync)) {
+			const have = new Set(D.exercises.map(e => e.name.toLowerCase()));
+			const add = W.BODYWEIGHT_STARTERS().concat([{ name: 'Yoga', type: 'Yoga', unit: '', video: '' }]).filter(e => !have.has(e.name.toLowerCase()));
+			if (add.length && !D.exercises.some(e => e.type === 'Bodyweight' || e.type === 'Yoga')) {
+				D.exercises.push(...add);
+				D.queue.push({ type: 'exercises' });
+			}
+		}
+		D.settings.bodyweight = 1;
+	}
 	// The Sheet address and key are this tracker's own; each tool has its own Sheet
 	const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(D)); } catch (e) { say('This device is out of room, so this wasn\u2019t saved.'); } };
 
@@ -207,7 +252,7 @@ const W = (function () {
 		if (op.type === 'save') return D.entries[op.id] && { action: 'save', table: W.SETS, headers: headers(W.SET_COLUMNS), formats: formats(W.SET_COLUMNS), rows: W.rows(D.entries[op.id]) };
 		if (op.type === 'delete') return { action: 'delete', table: W.SETS, id: 'Entry ID', ids: [op.id] };
 		if (op.type === 'prefs') return { action: 'replace', table: PREFS, headers: ['Setting', 'Value'], formats: ['@', '@'], rows: PREF_NAMES.map(([k, name]) => [name, String(D.settings[k])]) };
-		if (op.type === 'exercises') return { action: 'replace', table: W.EXERCISES, headers: headers(W.EXERCISE_COLUMNS), formats: formats(W.EXERCISE_COLUMNS), rows: D.exercises.map(e => [e.name, e.type, e.unit]) };
+		if (op.type === 'exercises') return { action: 'replace', table: W.EXERCISES, headers: headers(W.EXERCISE_COLUMNS), formats: formats(W.EXERCISE_COLUMNS), rows: D.exercises.map(e => [e.name, e.type, e.unit, e.video || '']) };
 	}
 
 	// Tells apart being offline from the Sheet not answering (a wrong address, or not shared with Anyone)
@@ -298,7 +343,7 @@ const W = (function () {
 
 	function renderPicker() {
 		const of = type => D.exercises.filter(e => e.type === type).sort(byName).map(e => e.name);
-		fillSelect($('exercise'), [['Weights', of('Weights')], ['Cardio', of('Cardio')], ['', ['New exercise…']]], 'Pick an exercise');
+		fillSelect($('exercise'), W.TYPES.map(([type, label]) => [label, of(type)]).concat([['', ['New exercise…']]]), 'Pick an exercise');
 		$('exercise').lastElementChild.lastElementChild.value = '+new';
 		if (form && !exercise(form.exercise) && !editing) clearForm();
 		else if (form) $('exercise').value = form.exercise;
@@ -308,11 +353,16 @@ const W = (function () {
 	function start(name, from) {
 		const ex = exercise(name), type = from ? from.type : ex ? ex.type : 'Weights';
 		const last = from || W.latest(D.entries, name, editing);
-		const copy = s => ({ weight: s.weight, unit: s.unit, reps: s.reps, duration: s.duration, intensity: s.intensity, distance: s.distance, distUnit: s.distUnit });
+		const copy = s => ({ weight: s.weight, unit: s.unit, reps: s.reps, hold: s.hold === undefined ? '' : s.hold, duration: s.duration, intensity: s.intensity, distance: s.distance, distUnit: s.distUnit });
 		let sets = last && last.sets.length ? last.sets.map(copy) : [];
 		if (type === 'Cardio') sets = [sets[0] || { duration: '', intensity: '', distance: '', distUnit: (ex && ex.unit) || 'km' }];
+		if (type === 'Yoga') sets = [sets[0] || { duration: '' }];
+		// Bodyweight: reps or seconds held, as the exercise is set up (or as it was logged, when editing)
+		const secs = type === 'Bodyweight' && (from ? W.timed(from) : ex ? ex.unit === 'time' : last ? W.timed(last) : false);
+		if (type === 'Bodyweight' && !sets.length) sets = [{ reps: '', hold: '' }];
 		if (type === 'Weights' && !sets.length) sets = [{ weight: '', unit: (ex && ex.unit) || D.settings.unit, reps: '' }];
-		form = { exercise: name, type, sets, notes: from ? from.notes : '', unit: sets[0].unit || D.settings.unit, distUnit: sets[0].distUnit || 'km' };
+		form = { exercise: name, type, secs, sets, notes: from ? from.notes : '', unit: sets[0].unit || D.settings.unit, distUnit: sets[0].distUnit || 'km' };
+		showVideo(ex);
 		$('last').textContent = from ? '' : last ? `Last time, ${niceDate(last.date)}: ${W.summary(last)}` : 'First time logging this one.';
 		renderForm();
 	}
@@ -322,10 +372,18 @@ const W = (function () {
 		editing = null;
 		$('exercise').value = '';
 		$('last').textContent = '';
+		showVideo(null);
 		renderForm();
 	}
 
-	const STEPS = { reps: 1, duration: 1, intensity: 1, distance: { km: 0.5, mi: 0.25, m: 50 } };
+	// The demo video for the exercise, if it has one: opens in the YouTube app, or a new tab
+	function showVideo(ex) {
+		const ok = !!(ex && /^https?:\/\//i.test(ex.video || ''));
+		$('video').hidden = !ok;
+		if (ok) { $('video').href = ex.video; $('video').setAttribute('aria-label', `Watch a demo of ${ex.name}`); }
+	}
+
+	const STEPS = { reps: 1, hold: 5, duration: 1, intensity: 1, distance: { km: 0.5, mi: 0.25, m: 50 } };
 	function step(field) {
 		if (field === 'weight') return +(form.unit === 'lb' ? D.settings.stepLb : D.settings.stepKg) || 1;
 		return field === 'distance' ? STEPS.distance[form.distUnit] : STEPS[field];
@@ -333,7 +391,7 @@ const W = (function () {
 
 	// − input + , tied to a value in the form
 	function stepper(box, field, read, write, id, label) {
-		const input = el('input', { type: 'text', inputMode: field === 'reps' || field === 'intensity' ? 'numeric' : 'decimal', value: W.fmt(read()), autocomplete: 'off' });
+		const input = el('input', { type: 'text', inputMode: field === 'reps' || field === 'intensity' || field === 'hold' ? 'numeric' : 'decimal', value: W.fmt(read()), autocomplete: 'off' });
 		if (id) input.id = id;
 		input.setAttribute('aria-label', label);
 		const bump = sign => {
@@ -360,7 +418,11 @@ const W = (function () {
 		$('save').textContent = editing ? 'Save changes' : 'Save';
 		if (!form) return renderDay();
 		$('weights').hidden = form.type !== 'Weights';
+		$('bodyweight').hidden = form.type !== 'Bodyweight';
 		$('cardio').hidden = form.type !== 'Cardio';
+		$('yoga').hidden = form.type !== 'Yoga';
+		$('notes-label').textContent = form.type === 'Yoga' ? 'Moves and notes' : 'Notes';
+		$('notes').placeholder = form.type === 'Yoga' ? 'Sun salutations, pigeon, downward dog…' : '';
 		$('notes').value = form.notes;
 		requestAnimationFrame(() => fit($('notes')));
 		if (form.type === 'Weights') {
@@ -378,6 +440,23 @@ const W = (function () {
 				});
 				return el('div', { className: 'set' }, el('span', { className: 'n muted', textContent: i + 1 }), w, r, remove);
 			}));
+		} else if (form.type === 'Bodyweight') {
+			const field = form.secs ? 'hold' : 'reps', what = form.secs ? 'seconds' : 'reps';
+			$('bw-head').textContent = form.secs ? 'Held (seconds)' : 'Reps';
+			$('bw-sets').replaceChildren(...form.sets.map((s, i) => {
+				const box = el('div', { className: 'stepper' });
+				stepper(box, field, () => s[field], v => { s[field] = v; }, null, `${what}, set ${i + 1}`);
+				const remove = el('button', { type: 'button', className: 'remove', textContent: '×' });
+				remove.setAttribute('aria-label', `Remove set ${i + 1}`);
+				remove.addEventListener('click', () => {
+					if (form.sets.length > 1) form.sets.splice(i, 1); else s[field] = '';
+					renderForm();
+				});
+				return el('div', { className: 'set bw' }, el('span', { className: 'n muted', textContent: i + 1 }), box, remove);
+			}));
+		} else if (form.type === 'Yoga') {
+			const s = form.sets[0];
+			stepper(document.querySelector('#yoga [data-field=duration]'), 'duration', () => s.duration, v => { s.duration = v; }, 'yoga-duration', 'time in minutes');
 		} else {
 			const s = form.sets[0];
 			document.querySelector(`[name=dist-unit][value=${form.distUnit}]`).checked = true;
@@ -408,6 +487,11 @@ const W = (function () {
 		form.sets.push({ weight: last.weight, unit: form.unit, reps: last.reps });
 		renderForm();  // no focus, so the keyboard stays closed
 	});
+	$('bw-add-set').addEventListener('click', () => {
+		const last = form.sets[form.sets.length - 1];
+		form.sets.push({ reps: last.reps, hold: last.hold });
+		renderForm();
+	});
 
 	function say(text) { $('status').textContent = text; }
 
@@ -417,6 +501,14 @@ const W = (function () {
 		if (form.type === 'Weights') {
 			sets = form.sets.filter(s => s.weight !== '' || s.reps !== '').map(s => ({ weight: s.weight, unit: form.unit, reps: s.reps }));
 			if (!sets.length) return say('Fill in at least one set first.');
+		} else if (form.type === 'Bodyweight') {
+			const field = form.secs ? 'hold' : 'reps';
+			sets = form.sets.filter(s => s[field] !== '' && s[field] !== undefined).map(s => form.secs ? { reps: '', hold: s.hold } : { reps: s.reps, hold: '' });
+			if (!sets.length) return say('Fill in at least one set first.');
+		} else if (form.type === 'Yoga') {
+			const s = form.sets[0];
+			if (s.duration === '') return say('Fill in the time first.');
+			sets = [{ duration: s.duration }];
 		} else {
 			const s = form.sets[0];
 			if (s.duration === '' && s.distance === '') return say('Fill in the time or distance first.');
@@ -438,7 +530,7 @@ const W = (function () {
 		document.querySelector('[name=view][value=log]').checked = true;
 		showView();
 		$('date').value = e.date;
-		if (!exercise(e.exercise)) D.exercises.push({ name: e.exercise, type: e.type, unit: '' }), renderPicker();
+		if (!exercise(e.exercise)) D.exercises.push({ name: e.exercise, type: e.type, unit: e.type === 'Bodyweight' ? (W.timed(e) ? 'time' : 'reps') : '', video: '' }), renderPicker();
 		$('exercise').value = e.exercise;
 		$('editing-name').textContent = `${e.exercise}, ${niceDate(e.date)}`;
 		say('');
@@ -503,7 +595,7 @@ const W = (function () {
 	function renderProgress() {
 		const done = [...new Set(Object.values(D.entries).map(e => e.exercise))];
 		const of = type => done.filter(n => (W.latest(D.entries, n) || {}).type === type).sort((a, b) => a.localeCompare(b));
-		fillSelect($('p-exercise'), [['Weights', of('Weights')], ['Cardio', of('Cardio')]]);
+		fillSelect($('p-exercise'), W.TYPES.map(([type, label]) => [label, of(type)]));
 		const name = $('p-exercise').value;
 		if (!name) {
 			$('p-metric').replaceChildren();
@@ -511,7 +603,7 @@ const W = (function () {
 			$('chart').replaceChildren(el('p', { className: 'muted', textContent: 'Log a workout to see your progress here.' }));
 			return;
 		}
-		const last = W.latest(D.entries, name), type = last.type, options = W.METRICS[type];
+		const last = W.latest(D.entries, name), type = last.type === 'Bodyweight' && W.timed(last) ? 'BodyweightTime' : last.type, options = W.METRICS[type];
 		const chosen = metric[type] && options.some(o => o[0] === metric[type]) ? metric[type] : options[0][0];
 		$('p-metric').replaceChildren(...options.map(([value, label]) => {
 			const input = el('input', { type: 'radio', name: 'metric', value, checked: value === chosen });
@@ -519,7 +611,7 @@ const W = (function () {
 			return el('label', {}, input, el('span', { textContent: label }));
 		}));
 		const unit = chosen === 'distance' ? last.sets[0].distUnit : D.settings.unit;
-		const label = { heaviest: unit, total: unit, reps: 'reps', duration: 'min', distance: unit, intensity: '' }[chosen];
+		const label = { heaviest: unit, total: unit, reps: 'reps', best: 'reps', hold: 's', longest: 's', duration: 'min', distance: unit, intensity: '' }[chosen];
 		const points = W.series(D.entries, name, chosen, unit);
 		if (!points.length) {
 			$('chart').replaceChildren(el('p', { className: 'muted', textContent: 'No numbers for this yet.' }));
@@ -659,7 +751,12 @@ const W = (function () {
 	}
 
 	function renderExerciseList() {
-		$('exercise-list').replaceChildren(...['Weights', 'Cardio'].flatMap(type => D.exercises.filter(e => e.type === type).sort(byName).map(e => {
+		$('exercise-list').replaceChildren(...W.TYPES.filter(([type]) => D.exercises.some(e => e.type === type)).map(([type, label]) => el('div', { className: 'ex-group' },
+			el('h4', { textContent: label }),
+			...D.exercises.filter(e => e.type === type).sort(byName).map(e => {
+			const edit = el('button', { type: 'button', textContent: 'Edit' });
+			edit.setAttribute('aria-label', `Edit ${e.name}`);
+			edit.addEventListener('click', () => openNew(true, e));
 			const remove = el('button', { type: 'button', textContent: 'Remove' });
 			remove.setAttribute('aria-label', `Remove ${e.name}`);
 			remove.addEventListener('click', () => {
@@ -670,30 +767,55 @@ const W = (function () {
 				renderPicker();
 				sync();
 			});
-			return el('div', { className: 'list-item' }, el('span', {}, e.name + ' ', el('span', { className: 'muted', textContent: type })), remove);
-		})));
+			const bits = [type === 'Bodyweight' ? (e.unit === 'time' ? 'time held' : 'reps') : '', e.video ? 'video' : ''].filter(Boolean).join(' · ');
+			return el('div', { className: 'list-item' }, el('span', {}, e.name + ' ', el('span', { className: 'muted', textContent: bits })), el('span', { className: 'item-buttons' }, edit, remove));
+		}))));
 	}
 
-	let addFromPicker = false;
-	function openNew(fromSettings) {
-		addFromPicker = !fromSettings;
-		$('new-name').value = '';
-		$('new-status').textContent = '';
-		$('new-exercise').showModal();
-		$('new-name').focus();
+	// One pop-up for adding an exercise and for editing one. Editing keeps its name and type,
+	// since past workouts are filed under them.
+	let addFromPicker = false, changing = null;
+	function showMeasure() {
+		const type = document.querySelector('[name=new-type]:checked').value;
+		$('new-measure').hidden = type !== 'Bodyweight';
 	}
+	function openNew(fromSettings, ex) {
+		addFromPicker = !fromSettings;
+		changing = ex || null;
+		const used = ex && Object.values(D.entries).some(x => x.exercise === ex.name);
+		$('new-title').textContent = ex ? 'Edit exercise' : 'New exercise';
+		$('new-go').textContent = ex ? 'Save' : 'Add';
+		$('new-name').value = ex ? ex.name : '';
+		$('new-name').disabled = !!ex;
+		document.querySelectorAll('[name=new-type]').forEach(r => { r.checked = r.value === (ex ? ex.type : 'Weights'); r.disabled = !!ex; });
+		document.querySelectorAll('[name=new-measure]').forEach(r => { r.checked = r.value === (ex && ex.unit === 'time' ? 'time' : 'reps'); r.disabled = !!used; });
+		$('new-video').value = ex ? ex.video || '' : '';
+		$('new-status').textContent = '';
+		showMeasure();
+		$('new-exercise').showModal();
+		if (!ex) $('new-name').focus();
+	}
+	document.querySelectorAll('[name=new-type]').forEach(r => r.addEventListener('change', showMeasure));
 	$('add-exercise').addEventListener('click', () => openNew(true));
 	$('new-form').addEventListener('submit', e => {
 		e.preventDefault();
 		const name = $('new-name').value.trim().replace(/\s+/g, ' '), type = document.querySelector('[name=new-type]:checked').value;
-		if (!name) return void ($('new-status').textContent = 'Give it a name first.');
-		if (D.exercises.some(x => x.name.toLowerCase() === name.toLowerCase())) return void ($('new-status').textContent = 'That one\u2019s already in the list.');
-		D.exercises.push({ name, type, unit: type === 'Cardio' ? 'km' : '' });
+		const measure = document.querySelector('[name=new-measure]:checked').value, video = $('new-video').value.trim();
+		if (video && !/^https?:\/\/\S+$/i.test(video)) return void ($('new-status').textContent = 'The video link should start with https://');
+		if (changing) {
+			changing.video = video;
+			if (changing.type === 'Bodyweight') changing.unit = measure;
+		} else {
+			if (!name) return void ($('new-status').textContent = 'Give it a name first.');
+			if (D.exercises.some(x => x.name.toLowerCase() === name.toLowerCase())) return void ($('new-status').textContent = 'That one\u2019s already in the list.');
+			D.exercises.push({ name, type, unit: type === 'Cardio' ? 'km' : type === 'Bodyweight' ? measure : '', video });
+		}
 		queue({ type: 'exercises' });
 		$('new-exercise').close();
 		renderPicker();
 		renderExerciseList();
-		if (addFromPicker) { editing = null; $('exercise').value = name; start(name); }
+		if (changing && form && form.exercise === changing.name) { if (!editing) start(changing.name); else showVideo(changing); }
+		else if (!changing && addFromPicker) { editing = null; $('exercise').value = name; start(name); }
 		sync();
 	});
 

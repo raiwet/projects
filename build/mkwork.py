@@ -38,7 +38,8 @@ css='''			.tool .logo { margin-bottom: 1rem; }
 			/* Settings and Guide, under everything */
 			.foot { position: relative; display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 2.4rem; }
 			/* A bubble above Settings until a Sheet is connected */
-			.nudge { position: absolute; bottom: calc(100% + 0.9rem); left: 0; z-index: 2; width: min(22rem, 100%); box-sizing: border-box; padding: 0.8rem 2.4rem 0.8rem 1rem; border-radius: 16px; background: var(--brand); color: var(--brand-ink); box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); font-size: 0.95rem; line-height: 1.45; }
+			/* It takes its own room above the buttons, so it never covers Save */
+			.nudge { position: relative; flex: 0 0 100%; max-width: 22rem; margin-bottom: 0.6rem; box-sizing: border-box; padding: 0.8rem 2.4rem 0.8rem 1rem; border-radius: 16px; background: var(--brand); color: var(--brand-ink); box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); font-size: 0.95rem; line-height: 1.45; }
 			.nudge[hidden] { display: none; }
 			.nudge::after { content: ""; position: absolute; top: 100%; left: 2.2rem; border: 9px solid transparent; border-top-color: var(--brand); }
 			.nudge p { margin: 0; }
@@ -128,6 +129,17 @@ css='''			.tool .logo { margin-bottom: 1rem; }
 			.list-item { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding: 0.35rem 0; border-top: 1px solid var(--pill-bg); }
 			.tool .list-item button { min-height: 34px; padding: 0.1rem 0.8rem; font-weight: 400; }
 '''
+work_only='''
+			.set.bw, .sets-head.bw { grid-template-columns: 1.2rem 1fr 30px; }
+			#bodyweight .sets-head { margin-top: 1rem; }
+			.ex-info { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 1rem; }
+			.ex-info .hint:empty { display: none; }
+			.tool .button.video { display: inline-flex; flex: none; align-items: center; gap: 0.45rem; min-height: 38px; margin-top: 0.4rem; padding: 0.2rem 1rem 0.2rem 0.8rem; text-decoration: none; }
+			.button.video svg { fill: none; stroke: currentColor; stroke-width: 2; }
+			.ex-group h4 { margin: 1rem 0 0.3rem; font-size: 0.95rem; color: var(--text-muted); }
+			.ex-group:first-child h4 { margin-top: 0.6rem; }
+			.item-buttons { display: flex; gap: 0.4rem; flex: none; }
+'''
 body='''		<nav class="nav" id="site-nav" data-logo></nav>
 
 		<main class="tool">
@@ -153,7 +165,10 @@ body='''		<nav class="nav" id="site-nav" data-logo></nav>
 					<div><label for="date">Date</label><input id="date" type="date"></div>
 					<div><label for="exercise">Exercise</label><select id="exercise"></select></div>
 				</div>
-				<p class="hint muted" id="last"></p>
+				<div class="ex-info">
+					<p class="hint muted" id="last"></p>
+					<a class="button video" id="video" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M10 8.5v7l6-3.5z" fill="currentColor"/></svg><span>Watch demo</span></a>
+				</div>
 
 				<div id="entry" hidden>
 					<div id="weights">
@@ -169,6 +184,16 @@ body='''		<nav class="nav" id="site-nav" data-logo></nav>
 						<div class="row"><button type="button" id="add-set">Add a set</button></div>
 					</div>
 
+					<div id="bodyweight">
+						<div class="sets-head bw"><span></span><span id="bw-head">Reps</span><span></span></div>
+						<div id="bw-sets"></div>
+						<div class="row"><button type="button" id="bw-add-set">Add a set</button></div>
+					</div>
+
+					<div class="fields" id="yoga">
+						<div><label for="yoga-duration">Time (minutes)</label><div class="stepper" data-field="duration"></div></div>
+					</div>
+
 					<div class="fields" id="cardio">
 						<div><label for="duration">Time (minutes)</label><div class="stepper" data-field="duration"></div></div>
 						<div><label for="intensity">Intensity (1 to 10)</label><div class="stepper" data-field="intensity"></div></div>
@@ -182,7 +207,7 @@ body='''		<nav class="nav" id="site-nav" data-logo></nav>
 						</div>
 					</div>
 
-					<div style="margin-top: 1rem"><label for="notes">Notes</label><textarea id="notes" rows="2" style="resize: none; overflow: hidden"></textarea></div>
+					<div style="margin-top: 1rem"><label for="notes" id="notes-label">Notes</label><textarea id="notes" rows="2" style="resize: none; overflow: hidden"></textarea></div>
 					<div class="row">
 						<button type="button" class="main" id="save">Save</button>
 						<button type="button" id="delete" hidden>Delete</button>
@@ -262,11 +287,21 @@ body='''		<nav class="nav" id="site-nav" data-logo></nav>
 						<legend>Type</legend>
 						<div class="choices">
 							<label><input type="radio" name="new-type" value="Weights" checked><span>Weights</span></label>
+							<label><input type="radio" name="new-type" value="Bodyweight"><span>Bodyweight</span></label>
 							<label><input type="radio" name="new-type" value="Cardio"><span>Cardio</span></label>
+							<label><input type="radio" name="new-type" value="Yoga"><span>Yoga &amp; stretching</span></label>
 						</div>
 					</fieldset>
+					<fieldset id="new-measure" hidden>
+						<legend>Count</legend>
+						<div class="choices">
+							<label><input type="radio" name="new-measure" value="reps" checked><span>Reps</span></label>
+							<label><input type="radio" name="new-measure" value="time"><span>Time held</span></label>
+						</div>
+					</fieldset>
+					<div><label for="new-video">Demo video <span class="muted">(optional)</span></label><input id="new-video" type="url" inputmode="url" autocomplete="off" placeholder="https://youtube.com/shorts/…"></div>
 					<p class="muted" id="new-status" role="status"></p>
-					<div class="row"><button class="main">Add</button></div>
+					<div class="row"><button class="main" id="new-go">Add</button></div>
 				</form>
 			</dialog>
 
@@ -281,15 +316,21 @@ body='''		<nav class="nav" id="site-nav" data-logo></nav>
 						<li>Tap <b>Save</b>. Anything you saved for that day shows underneath, where you can edit it.</li>
 					</ol>
 					<p>The kg and lb choice is remembered for each exercise, so dumbbells can stay in pounds. Your Sheet also gets every weight in kg, so charts can mix them.</p>
-					<p>Leave a set's weight blank for bodyweight exercises.</p>
+
+					<h3>Kinds of exercise</h3>
+					<p><b>Weights</b> log weight and reps for each set. <b>Bodyweight</b> exercises, like push-ups or planks, log either reps or how many seconds you held, set by set. <b>Cardio</b> logs time, intensity and distance. <b>Yoga &amp; stretching</b> logs the total time, with the moves you did in the notes.</p>
+					<p>For a harder version of an exercise, like decline push-ups, add it as its own exercise. That way each one gets its own chart, and progress on one doesn't hide the other.</p>
+
+					<h3>Demo videos</h3>
+					<p>Any exercise can have a link to a video showing how it's done, like a YouTube Short. Add it when you make the exercise, or in <b>Settings → Exercises → Edit</b>. A <b>Watch demo</b> button then shows when you pick it, and opens the video in the YouTube app or a new tab.</p>
 
 					<h3>History and Progress</h3>
 					<p><b>History</b> lists past workouts, newest first. Tap Edit to change or delete one.</p>
-					<p><b>Progress</b> charts an exercise over time. For weights, <i>Heaviest</i> is your top set and <i>Total lifted</i> is weight × reps for every set that day.</p>
+					<p><b>Progress</b> charts an exercise over time. For weights, <i>Heaviest</i> is your top set and <i>Total lifted</i> is weight × reps for every set that day. For bodyweight, <i>Most in a set</i> and <i>Longest hold</i> show your best set.</p>
 
 					<h3>Saving</h3>
 					<p>Workouts save on this device right away, even with no signal, and go to your Google Sheet when you're online. The line under the buttons says if anything is waiting.</p>
-					<p>Your exercises, default unit and weight steps are saved to the Sheet too, so every device you connect gets them.</p>
+					<p>Your exercises (with their video links), default unit and weight steps are saved to the Sheet too, so every device you connect gets them.</p>
 					<p>You can fix values in the Sheet itself, and they'll show up here next time it syncs. Add new workouts here, though, since each one needs an ID.</p>
 
 					<h3 id="guide-setup">Setting up your Google Sheet</h3>
@@ -319,7 +360,7 @@ make('workout-tracker','Workout Tracker','Log workouts and chart your progress.'
 	own Google Sheet through sheet-script.gs (setup is in the Guide).
 
 	The Sheet has a row per set, in a tab called "Sets", the exercise list in a
-	tab called "Exercises", and your unit and weight steps in "Workout settings".''',css,body,js)
+	tab called "Exercises", and your unit and weight steps in "Workout settings".''',css+work_only,body,js)
 p='./docs/personal/workout-tracker/index.html';t=open(p).read()
 a="connect-src 'none'";assert t.count(a)==1
 t=t.replace(a,"connect-src 'self' https://script.google.com https://script.googleusercontent.com")
