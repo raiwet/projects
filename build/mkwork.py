@@ -136,7 +136,14 @@ work_only='''
 			.ex-info .hint:empty { display: none; }
 			.ex-info .ex-about { order: -1; flex: 1 0 100%; margin: 0.5rem 0 0; white-space: pre-line; line-height: 1.5; }
 			.tool .button.video { display: inline-flex; flex: none; align-items: center; gap: 0.45rem; min-height: 38px; margin-top: 0.4rem; padding: 0.2rem 1rem 0.2rem 0.8rem; text-decoration: none; }
-			.button.video svg { fill: none; stroke: currentColor; stroke-width: 2; }
+			.button.video svg { fill: currentColor; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+			.ex-name { display: flex; flex-direction: column; min-width: 0; }
+			.ex-bits { font-size: 0.9rem; }
+			/* Messages: a pill that pops up at the bottom for a few seconds */
+			.toast { position: fixed; left: 50%; bottom: calc(1.2rem + env(safe-area-inset-bottom)); z-index: 20; display: flex; align-items: center; gap: 0.9rem; max-width: calc(100% - 2rem); box-sizing: border-box; padding: 0.7rem 1.2rem; border-radius: 999px; background: var(--brand); color: var(--brand-ink); box-shadow: 0 8px 28px rgb(0 0 0 / 0.25); font-weight: 600; opacity: 0; pointer-events: none; transform: translate(-50%, 1rem); transition: opacity 0.2s, transform 0.2s; }
+			.toast.show { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+			.tool .toast button { flex: none; min-height: 32px; padding: 0.1rem 0.9rem; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--brand-ink) 22%, transparent); color: inherit; font-weight: 700; }
+			@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
 			.ex-group h4 { margin: 1rem 0 0.3rem; font-size: 0.95rem; color: var(--text-muted); }
 			.ex-group:first-child h4 { margin-top: 0.6rem; }
 			.item-buttons { display: flex; gap: 0.4rem; flex: none; }
@@ -169,7 +176,7 @@ body='''		<nav class="nav" id="site-nav" data-logo></nav>
 				<div class="ex-info">
 					<p class="hint muted" id="last"></p>
 					<p class="ex-about" id="ex-about" hidden></p>
-					<a class="button video" id="video" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M10 8.5v7l6-3.5z" fill="currentColor"/></svg><span>Watch demo</span></a>
+					<a class="button video" id="video" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg><span>Watch demo</span></a>
 				</div>
 
 				<div id="entry" hidden>
@@ -215,7 +222,6 @@ body='''		<nav class="nav" id="site-nav" data-logo></nav>
 						<button type="button" id="delete" hidden>Delete</button>
 					</div>
 				</div>
-				<p class="status" id="status" role="status"></p>
 				<div class="side" id="day"></div>
 			</section>
 
@@ -233,6 +239,8 @@ body='''		<nav class="nav" id="site-nav" data-logo></nav>
 				<div class="chart" id="chart"></div>
 				<dl class="stats" id="stats"></dl>
 			</section>
+
+			<div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-text"></span><button type="button" id="toast-undo" hidden>Undo</button></div>
 
 			<div class="foot">
 				<div class="nudge" id="nudge" role="note" hidden>

@@ -18,6 +18,7 @@ const W = (function () {
 	// The kinds of exercise, in the order they're listed. Bodyweight ones count reps or time held
 	// (their unit is 'reps' or 'time'); Cardio's unit is its distance unit.
 	const TYPES = [['Weights', 'Weights'], ['Bodyweight', 'Bodyweight'], ['Cardio', 'Cardio'], ['Yoga', 'Yoga & stretching']];
+	const BY_NAME = TYPES.slice().sort((a, b) => a[1].localeCompare(b[1]));  // categories in lists, A to Z
 	const typeOf = v => TYPES.some(t => t[0] === v) ? v : 'Weights';
 	const typeName = v => (TYPES.find(t => t[0] === v) || TYPES[0])[1];
 	const timed = e => e.sets.some(s => s.hold !== '' && s.hold !== undefined);  // a Bodyweight workout counted in seconds
@@ -186,7 +187,7 @@ const W = (function () {
 		return `<svg width="${width}" height="${height}" role="img" aria-label="Chart">${ticks}${line}${dots}${dates}</svg>`;
 	}
 
-	return { SETS, EXERCISES, SET_COLUMNS, EXERCISE_COLUMNS, STARTERS, BODYWEIGHT_STARTERS, TYPES, typeName, timed, METRICS, num, round, fmt, rows, fromTable, exercisesFrom, sorted, latest, summary, series, chart };
+	return { SETS, EXERCISES, SET_COLUMNS, EXERCISE_COLUMNS, STARTERS, BODYWEIGHT_STARTERS, TYPES, BY_NAME, typeName, timed, METRICS, num, round, fmt, rows, fromTable, exercisesFrom, sorted, latest, summary, series, chart };
 })();
 		</script>
 
@@ -343,7 +344,7 @@ const W = (function () {
 
 	function renderPicker() {
 		const of = type => D.exercises.filter(e => e.type === type).sort(byName).map(e => e.name);
-		fillSelect($('exercise'), W.TYPES.map(([type, label]) => [label, of(type)]).concat([['', ['New exercise…']]]), 'Pick an exercise');
+		fillSelect($('exercise'), W.BY_NAME.map(([type, label]) => [label, of(type)]).concat([['', ['New exercise…']]]), 'Pick an exercise');
 		$('exercise').lastElementChild.lastElementChild.value = '+new';
 		if (form && !exercise(form.exercise) && !editing) clearForm();
 		else if (form) $('exercise').value = form.exercise;
@@ -354,7 +355,8 @@ const W = (function () {
 		const ex = exercise(name), type = from ? from.type : ex ? ex.type : 'Weights';
 		const last = from || W.latest(D.entries, name, editing);
 		const copy = s => ({ weight: s.weight, unit: s.unit, reps: s.reps, hold: s.hold === undefined ? '' : s.hold, duration: s.duration, intensity: s.intensity, distance: s.distance, distUnit: s.distUnit });
-		let sets = last && last.sets.length ? last.sets.map(copy) : [];
+		// Editing shows every set. A new workout starts with one set, at the weight and reps you used last
+		let sets = last && last.sets.length ? (from ? last.sets : last.sets.slice(-1)).map(copy) : [];
 		if (type === 'Cardio') sets = [sets[0] || { duration: '', intensity: '', distance: '', distUnit: (ex && ex.unit) || 'km' }];
 		if (type === 'Yoga') sets = [sets[0] || { duration: '' }];
 		// Bodyweight: reps or seconds held, as the exercise is set up (or as it was logged, when editing)
@@ -476,9 +478,12 @@ const W = (function () {
 		start(v);
 	});
 	document.querySelectorAll('[name=unit]').forEach(r => r.addEventListener('change', () => {
-		form.unit = r.value;  // the numbers stay: they're what's on your weights
-		form.sets.forEach(s => { s.unit = r.value; });
-		$('weight-head').textContent = `Weight (${form.unit})`;
+		if (form.unit === r.value) return;
+		// Converts what's filled in, to one decimal place
+		const factor = r.value === 'lb' ? 1 / 0.45359237 : 0.45359237;
+		form.sets.forEach(s => { if (s.weight !== '' && s.weight !== undefined) s.weight = W.round(s.weight * factor, 1); s.unit = r.value; });
+		form.unit = r.value;
+		renderForm();
 	}));
 	document.querySelectorAll('[name=dist-unit]').forEach(r => r.addEventListener('change', () => { form.distUnit = r.value; form.sets[0].distUnit = r.value; }));
 	// Notes grow as you type more lines
@@ -495,7 +500,20 @@ const W = (function () {
 		renderForm();
 	});
 
-	function say(text) { $('status').textContent = text; }
+	// Messages pop up at the bottom for a few seconds; a deletion offers Undo
+	let toastTimer;
+	function say(text, undo) {
+		const t = $('toast');
+		clearTimeout(toastTimer);
+		if (!text) { t.classList.remove('show'); return; }
+		$('toast-text').textContent = text;
+		$('toast-undo').hidden = !undo;
+		$('toast-undo').onclick = () => { t.classList.remove('show'); undo(); };
+		t.classList.add('show');
+		toastTimer = setTimeout(() => t.classList.remove('show'), undo ? 6000 : 3000);
+	}
+	// Two workouts are the same if nothing you can change differs
+	const same = (a, b) => JSON.stringify([a.date, a.exercise, a.notes, a.sets]) === JSON.stringify([b.date, b.exercise, b.notes, b.sets]);
 
 	$('save').addEventListener('click', () => {
 		if (!form) return;
@@ -518,6 +536,7 @@ const W = (function () {
 		}
 		const old = editing && D.entries[editing];
 		const entry = { id: editing || uuid(), date: $('date').value || today(), exercise: form.exercise, type: form.type, notes: form.notes.trim(), logged: old ? old.logged : new Date().toISOString(), sets };
+		if (old && same(old, entry)) { clearForm(); return; }  // nothing changed: just close it
 		D.entries[entry.id] = entry;
 		queue({ type: 'save', id: entry.id });
 		say(`${old ? 'Updated' : 'Saved'} ${entry.exercise}.`);
@@ -535,20 +554,25 @@ const W = (function () {
 		if (!exercise(e.exercise)) D.exercises.push({ name: e.exercise, type: e.type, unit: e.type === 'Bodyweight' ? (W.timed(e) ? 'time' : 'reps') : '', video: '' }), renderPicker();
 		$('exercise').value = e.exercise;
 		$('editing-name').textContent = `${e.exercise}, ${niceDate(e.date)}`;
-		say('');
 		start(e.exercise, e);
 		scrollTo({ top: 0, behavior: 'smooth' });
 	}
 
-	$('cancel-edit').addEventListener('click', () => { clearForm(); say(''); });
+	$('cancel-edit').addEventListener('click', () => clearForm());
 	$('delete').addEventListener('click', () => {
 		const e = D.entries[editing];
-		if (!e || !confirm(`Delete ${e.exercise} from ${niceDate(e.date)}?`)) return;
-		delete D.entries[editing];
-		queue({ type: 'delete', id: editing });
-		say(`Deleted ${e.exercise}.`);
+		if (!e) return;
+		delete D.entries[e.id];
+		queue({ type: 'delete', id: e.id });
 		clearForm();
 		sync();
+		say(`Deleted ${e.exercise}, ${niceDate(e.date)}.`, () => {  // Undo puts it back as it was
+			D.entries[e.id] = e;
+			queue({ type: 'save', id: e.id });
+			renderAll();
+			sync();
+			say(`${e.exercise} is back.`);
+		});
 	});
 
 	// A day's workouts, each with an Edit button
@@ -597,7 +621,7 @@ const W = (function () {
 	function renderProgress() {
 		const done = [...new Set(Object.values(D.entries).map(e => e.exercise))];
 		const of = type => done.filter(n => (W.latest(D.entries, n) || {}).type === type).sort((a, b) => a.localeCompare(b));
-		fillSelect($('p-exercise'), W.TYPES.map(([type, label]) => [label, of(type)]));
+		fillSelect($('p-exercise'), W.BY_NAME.map(([type, label]) => [label, of(type)]));
 		const name = $('p-exercise').value;
 		if (!name) {
 			$('p-metric').replaceChildren();
@@ -753,7 +777,7 @@ const W = (function () {
 	}
 
 	function renderExerciseList() {
-		$('exercise-list').replaceChildren(...W.TYPES.slice().sort((a, b) => a[1].localeCompare(b[1])).filter(([type]) => D.exercises.some(e => e.type === type)).map(([type, label]) => el('div', { className: 'ex-group' },
+		$('exercise-list').replaceChildren(...W.BY_NAME.filter(([type]) => D.exercises.some(e => e.type === type)).map(([type, label]) => el('div', { className: 'ex-group' },
 			el('h4', { textContent: label }),
 			...D.exercises.filter(e => e.type === type).sort(byName).map(e => {
 			const edit = el('button', { type: 'button', textContent: 'Edit' });
@@ -770,7 +794,7 @@ const W = (function () {
 				sync();
 			});
 			const bits = [type === 'Bodyweight' ? (e.unit === 'time' ? 'time held' : 'reps') : '', e.about ? 'description' : '', e.video ? 'video' : ''].filter(Boolean).join(' · ');
-			return el('div', { className: 'list-item' }, el('span', {}, e.name + ' ', el('span', { className: 'muted', textContent: bits })), el('span', { className: 'item-buttons' }, edit, remove));
+			return el('div', { className: 'list-item' }, el('span', { className: 'ex-name' }, e.name, ...(bits ? [el('span', { className: 'muted ex-bits', textContent: bits })] : [])), el('span', { className: 'item-buttons' }, edit, remove));
 		}))));
 	}
 
