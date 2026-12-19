@@ -1146,7 +1146,7 @@ const W = (function () {
 	}
 
 	function renderExerciseList() {
-		$('exercise-list').replaceChildren(...W.TYPES.filter(([type]) => D.exercises.some(e => e.type === type)).map(([type, label]) => el('div', { className: 'ex-group' },
+		$('exercise-list').replaceChildren(...W.TYPES.slice().sort((a, b) => a[1].localeCompare(b[1])).filter(([type]) => D.exercises.some(e => e.type === type)).map(([type, label]) => el('div', { className: 'ex-group' },
 			el('h4', { textContent: label }),
 			...D.exercises.filter(e => e.type === type).sort(byName).map(e => {
 			const edit = el('button', { type: 'button', textContent: 'Edit' });
